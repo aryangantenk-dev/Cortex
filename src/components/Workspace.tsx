@@ -77,7 +77,13 @@ import {
   type ReasoningEffort,
   type ToolExecution,
 } from "@/lib/types";
-import { applyCarriageReturns } from "@/lib/webcontainer";
+import { applyCarriageReturns, type CommandResult, type WriteFileResult } from "@/lib/webcontainer";
+import {
+  E2BInfraError,
+  runE2BTerminalCommand,
+  sendE2BTerminalInput,
+  writeE2BFile,
+} from "@/lib/e2b-terminal";
 
 const MemoWelcomeScreen = memo(WelcomeScreen);
 
@@ -889,6 +895,9 @@ export function Workspace() {
   const draftKey = scopedKey(STORAGE_DRAFT_KEY, userEmail);
 
   const sandbox = useWebContainer();
+  // Which backend owns the terminal session currently waiting for input:
+  // "e2b" cloud sandbox (default) or the in-browser WebContainer fallback.
+  const terminalBackendRef = useRef<"e2b" | "webcontainer" | null>(null);
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -1543,7 +1552,13 @@ export function Workspace() {
           if (toolName === "write_file") {
             const pathArg = String(args.path ?? args.file_path ?? "").trim();
             const contentArg = String(args.content ?? "");
-            const written = await sandbox.writeFile(pathArg, contentArg);
+            let written: WriteFileResult;
+            try {
+              written = await writeE2BFile(pathArg, contentArg);
+            } catch (err) {
+              if (!(err instanceof E2BInfraError)) throw err;
+              written = await sandbox.writeFile(pathArg, contentArg);
+            }
             Object.assign(execEntry, {
               path: written.path,
               contentLength: written.bytes,
@@ -1564,96 +1579,136 @@ export function Workspace() {
             const cmd = String(args.command ?? "").trim();
             let liveBuf = "";
             let termRaf: number | null = null;
-            const res = await sandbox.runCommand(
-              cmd,
-              (chunk) => {
-                liveBuf = applyCarriageReturns(liveBuf + chunk);
-                execEntry.output = liveBuf;
-                if (termRaf === null) {
-                  termRaf = window.requestAnimationFrame(() => {
-                    termRaf = null;
-                    sync();
-                  });
-                }
-              },
-              { signal, timeoutMs: 90_000, idleTimeoutMs: 3_000 }
-            );
+            const onChunk = (chunk: string) => {
+              liveBuf = applyCarriageReturns(liveBuf + chunk);
+              if (liveBuf.length > 240_000) {
+                liveBuf = `… (earlier output truncated)\n${liveBuf.slice(-200_000)}`;
+              }
+              execEntry.output = liveBuf;
+              if (termRaf === null) {
+                termRaf = window.requestAnimationFrame(() => {
+                  termRaf = null;
+                  sync();
+                });
+              }
+            };
+            let res: CommandResult;
+            try {
+              res = await runE2BTerminalCommand(cmd, {
+                onChunk,
+                signal,
+                timeoutMs: 90_000,
+                idleTimeoutMs: 3_000,
+              });
+              terminalBackendRef.current = "e2b";
+            } catch (err) {
+              if (!(err instanceof E2BInfraError) || liveBuf !== "") throw err;
+              // E2B unreachable or not configured — keep the terminal working
+              // on the in-browser sandbox instead.
+              liveBuf = "";
+              execEntry.output = "";
+              res = await sandbox.runCommand(cmd, onChunk, {
+                signal,
+                timeoutMs: 90_000,
+                idleTimeoutMs: 3_000,
+              });
+              terminalBackendRef.current = "webcontainer";
+            }
             if (termRaf !== null) window.cancelAnimationFrame(termRaf);
             if (res.waitingForInput) {
               // The process is alive and paused at a prompt — keep the card
               // "running" and tell the model to answer via send_terminal_input.
-              execEntry.output = res.output;
+              execEntry.output = liveBuf;
               toolResultForModel = JSON.stringify({
                 running: true,
                 waitingForInput: true,
-                output: res.output.slice(-12_000),
+                output: liveBuf.slice(-12_000),
                 note: "The command is still running and waiting for input. Read the output for the menu/prompt, then call send_terminal_input with the keys to press — arrow-key menus: \"\\u001b[B\" = down, \"\\u001b[A\" = up, \"\\n\" = Enter (e.g. \"\\u001b[B\\n\"); y/n prompts: \"y\\n\" or \"n\\n\"; plain Enter: \"\\n\"; empty text waits for more output; kill:true stops the command. Do NOT call run_terminal_command again while it is running.",
               });
               toolSummaryLog.push(`$ ${cmd} (waiting for input)`);
             } else {
+              const finishedOk = res.exitCode === 0 || res.exitCode === null;
               Object.assign(execEntry, {
-                status: res.exitCode === 0 ? "success" : "error",
-                exitCode: res.exitCode,
-                output: res.output,
+                status: finishedOk ? "success" : "error",
+                ...(typeof res.exitCode === "number" ? { exitCode: res.exitCode } : {}),
+                output: liveBuf,
                 durationMs: res.durationMs || Date.now() - startedAt,
               });
               toolResultForModel = JSON.stringify({
                 exitCode: res.exitCode,
-                output: res.output.slice(-12_000),
+                output: liveBuf.slice(-12_000),
                 timedOut: res.timedOut,
               });
               toolSummaryLog.push(
-                `$ ${cmd} (exit ${res.exitCode}):\n${res.output.slice(-1500)}`
+                `$ ${cmd} (exit ${res.exitCode}):\n${liveBuf.slice(-1500)}`
               );
             }
           } else if (toolName === "send_terminal_input") {
             const text = typeof args.text === "string" ? args.text : "";
             const kill = Boolean(args.kill);
-            let liveBuf = "";
+            const useE2B = terminalBackendRef.current !== "webcontainer";
+            let liveBuf = useE2B ? execEntry.output || "" : "";
             let termRaf: number | null = null;
-            const res = await sandbox.sendInput({
-              text,
-              kill,
-              timeoutMs: 90_000,
-              idleTimeoutMs: 3_000,
-              signal,
-              onChunk: (chunk) => {
-                liveBuf = applyCarriageReturns(liveBuf + chunk);
-                execEntry.output = liveBuf;
-                if (termRaf === null) {
-                  termRaf = window.requestAnimationFrame(() => {
-                    termRaf = null;
-                    sync();
-                  });
-                }
-              },
-            });
+            const onChunk = (chunk: string) => {
+              liveBuf = applyCarriageReturns(liveBuf + chunk);
+              if (liveBuf.length > 240_000) {
+                liveBuf = `… (earlier output truncated)\n${liveBuf.slice(-200_000)}`;
+              }
+              execEntry.output = liveBuf;
+              if (termRaf === null) {
+                termRaf = window.requestAnimationFrame(() => {
+                  termRaf = null;
+                  sync();
+                });
+              }
+            };
+            let res: CommandResult;
+            if (useE2B) {
+              res = await sendE2BTerminalInput({
+                text,
+                kill,
+                timeoutMs: 90_000,
+                idleTimeoutMs: 3_000,
+                signal,
+                onChunk,
+              });
+            } else {
+              res = await sandbox.sendInput({
+                text,
+                kill,
+                timeoutMs: 90_000,
+                idleTimeoutMs: 3_000,
+                signal,
+                onChunk,
+              });
+            }
             if (termRaf !== null) window.cancelAnimationFrame(termRaf);
             if (res.waitingForInput) {
-              execEntry.output = res.output;
+              execEntry.output = liveBuf;
               toolResultForModel = JSON.stringify({
                 running: true,
                 waitingForInput: true,
-                output: res.output.slice(-12_000),
+                output: liveBuf.slice(-12_000),
                 note: "The command is still running and waiting for input. Read the output for the menu/prompt, then call send_terminal_input with the keys to press — arrow-key menus: \"\\u001b[B\" = down, \"\\u001b[A\" = up, \"\\n\" = Enter (e.g. \"\\u001b[B\\n\"); y/n prompts: \"y\\n\" or \"n\\n\"; plain Enter: \"\\n\"; empty text waits for more output; kill:true stops the command. Do NOT call run_terminal_command again while it is running.",
               });
               toolSummaryLog.push(
                 `$ ${execEntry.command ?? "terminal"} (waiting for input)`
               );
             } else {
+              const finishedOk = res.exitCode === 0 || res.exitCode === null;
               Object.assign(execEntry, {
-                status: res.exitCode === 0 ? "success" : "error",
-                exitCode: res.exitCode,
-                output: res.output,
+                status: finishedOk ? "success" : "error",
+                ...(typeof res.exitCode === "number" ? { exitCode: res.exitCode } : {}),
+                output: liveBuf,
                 durationMs: res.durationMs || Date.now() - startedAt,
               });
               toolResultForModel = JSON.stringify({
                 exitCode: res.exitCode,
-                output: res.output.slice(-12_000),
+                output: liveBuf.slice(-12_000),
                 timedOut: res.timedOut,
               });
               toolSummaryLog.push(
-                `$ ${execEntry.command ?? "terminal"} (exit ${res.exitCode}):\n${res.output.slice(-1500)}`
+                `$ ${execEntry.command ?? "terminal"} (exit ${res.exitCode}):\n${liveBuf.slice(-1500)}`
               );
             }
           } else if (toolName === "web_search") {
