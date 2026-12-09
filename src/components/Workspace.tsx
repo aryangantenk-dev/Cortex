@@ -29,6 +29,15 @@ import {
   type PendingQuestionBatch,
 } from "@/lib/ask-questions-tool";
 import {
+  FETCH_WEBSITE_TOOL_DEF,
+  RUN_TERMINAL_COMMAND_TOOL_DEF,
+  WEB_SEARCH_TOOL_DEF,
+  WRITE_FILE_TOOL_DEF,
+  buildSandboxToolsSystemHint,
+  buildWebToolsSystemHint,
+  type FunctionToolDef,
+} from "@/lib/chat-tools";
+import {
   DEFAULT_USER_PROFILE,
   buildPersonalizedSystemPrompt,
   clearAllUserLocalData,
@@ -92,7 +101,7 @@ function dropLegacyMediaKeys<T extends object>(msg: T): T {
   return copy as unknown as T;
 }
 const CORE_TEXT_SYSTEM_PROMPT =
-  "You are Cortex, a helpful AI assistant. By default, ALWAYS respond directly with clear, natural text in the user's language. Only generate an image when the user explicitly commands or asks to create, draw, or edit one - never invent or describe a fake image for greetings, casual chat, or text questions. If asked about your capabilities, note that you can chat in text and create/edit images (1K-4K) when requested. You cannot generate or edit videos; if asked, say so briefly and offer an image instead.";
+  "You are Cortex, a helpful AI assistant. By default, ALWAYS respond directly with clear, natural text in the user's language. Use your tools proactively: search the web and read pages for anything current or factual, and run commands or write files in the in-browser sandbox when the user asks to execute or build something. Only generate an image when the user explicitly commands or asks to create, draw, or edit one - never invent or describe a fake image for greetings, casual chat, or text questions. If asked about your capabilities, note that you can chat in text, search the web, run commands and code in an in-browser sandbox, and create/edit images (1K-4K) when requested. You cannot generate or edit videos; if asked, say so briefly and offer an image instead.";
 const TRIVIAL_GREETING_RE =
   /^(?:hi+|he+y+|hello+|yo+|sup|hola|halo+|hai+|pagi|siang|sore|malam|selamat\s+(?:pagi|siang|sore|malam)|good\s+(?:morning|afternoon|evening|night)|p+|tes|test|testing|ping|ok(?:ay|e)?|sip|siap|thanks?|thank\s+you|thx|ty|makasih|terima\s+kasih|mantap|keren|nice|cool|bye|dadah)(?:\s+(?:cortex|ai|bro|kak|min|there))?[!?.,~\s]*$/i;
 const TTS_SPEEDS = [0.85, 1, 1.25, 1.5] as const;
@@ -2077,6 +2086,14 @@ export function Workspace() {
           lastUser
       );
 
+      let attachWebTools = Boolean(
+        !opts?.resumeJob && !explicitImageTool && !isTrivialGreeting && lastUser
+      );
+
+      let attachSandboxTools = Boolean(
+        !opts?.resumeJob && !explicitImageTool && !isTrivialGreeting && lastUser
+      );
+
       const baseSystemPrompt =
         opts?.resumeJob?.systemPrompt ??
         (buildPersonalizedSystemPrompt({
@@ -2218,9 +2235,21 @@ export function Workspace() {
           const activeToolDefs: Array<
             | typeof GENERATE_IMAGE_TOOL_DEF
             | typeof ASK_USER_QUESTIONS_TOOL_DEF
+            | FunctionToolDef
           > = [];
           const activeToolHints: string[] = [];
           if (roundOffset < MAX_TOOL_ROUNDS) {
+            if (attachWebTools) {
+              activeToolDefs.push(WEB_SEARCH_TOOL_DEF, FETCH_WEBSITE_TOOL_DEF);
+              activeToolHints.push(buildWebToolsSystemHint());
+            }
+            if (attachSandboxTools) {
+              activeToolDefs.push(
+                RUN_TERMINAL_COMMAND_TOOL_DEF,
+                WRITE_FILE_TOOL_DEF
+              );
+              activeToolHints.push(buildSandboxToolsSystemHint());
+            }
             if (attachImageTool) {
               activeToolDefs.push(GENERATE_IMAGE_TOOL_DEF);
               activeToolHints.push(imageSystemHint);
@@ -2342,7 +2371,7 @@ export function Workspace() {
                   continue;
                 }
                 if (
-                  attachImageTool &&
+                  (attachImageTool || attachWebTools || attachSandboxTools) &&
                   allGeneratedImages.length === 0 &&
                   (createRes.status === 400 ||
                     createRes.status === 422 ||
@@ -2350,6 +2379,8 @@ export function Workspace() {
                 ) {
                   attachImageTool = false;
                   attachAskQuestionsTool = false;
+                  attachWebTools = false;
+                  attachSandboxTools = false;
                   continue;
                 }
                 if (allGeneratedImages.length > 0) {
@@ -2412,12 +2443,17 @@ export function Workspace() {
 
             if (
               outcome.status === "error" &&
-              (attachImageTool || attachAskQuestionsTool) &&
+              (attachImageTool ||
+                attachAskQuestionsTool ||
+                attachWebTools ||
+                attachSandboxTools) &&
               allGeneratedImages.length === 0 &&
               isToolSchemaUnsupportedError(outcome.error)
             ) {
               attachImageTool = false;
               attachAskQuestionsTool = false;
+              attachWebTools = false;
+              attachSandboxTools = false;
               patchAssistantMessage(convId, assistantMsgId, {
                 error: undefined,
                 content: "",
@@ -2557,12 +2593,14 @@ export function Workspace() {
 
           if (
             turn.error &&
-            attachImageTool &&
+            (attachImageTool || attachWebTools || attachSandboxTools) &&
             allGeneratedImages.length === 0 &&
             isToolSchemaUnsupportedError(turn.error)
           ) {
             attachImageTool = false;
             attachAskQuestionsTool = false;
+            attachWebTools = false;
+            attachSandboxTools = false;
             continue;
           }
 

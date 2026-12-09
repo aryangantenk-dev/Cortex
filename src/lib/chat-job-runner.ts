@@ -26,6 +26,7 @@ import {
   normalizeImageRatio,
   normalizeImageSize,
 } from '@/lib/image-tools';
+import type { WebSearchResult } from '@/lib/types';
 
 // One worker invocation runs for at most this long (the function limit is 300s).
 const WORKER_BUDGET_MS = 268_000;
@@ -47,6 +48,7 @@ const PARA = NL + NL;
 const SERVER_WEB_TOOL_NAMES = new Set([
   'web_search',
   'search_web',
+  'fetch_website',
   'web_fetch',
   'fetch_url',
   'fetch_page',
@@ -62,8 +64,11 @@ interface ToolExecutionRecord {
   output?: string;
   query?: string;
   url?: string;
+  searchResults?: WebSearchResult[];
+  fetchedTitle?: string;
   startedAt: number;
   finishedAt?: number;
+  durationMs?: number;
 }
 
 interface ImageContext {
@@ -245,11 +250,48 @@ function resolveImageRefs(params: {
   return refs.filter((u) => isSafeLocalImageUrl(u)).slice(0, 5);
 }
 
+interface ServerWebToolResult {
+  ok: boolean;
+  /** Tool result fed back to the model (same JSON shapes the browser uses). */
+  text: string;
+  /** Human-readable output for the chat tool card. */
+  display: string;
+  searchResults?: WebSearchResult[];
+  fetchedTitle?: string;
+}
+
+function parseJsonBody(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function hostnameFromUrl(rawUrl: string): string {
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function extractToolErrorMessage(
+  data: Record<string, unknown> | null,
+  fallback: string
+): string {
+  if (data && typeof data.error === 'string' && data.error.trim()) {
+    return data.error.trim();
+  }
+  return fallback;
+}
+
 async function executeServerWebTool(
   origin: string,
   tc: UpstreamToolCall,
   signal: AbortSignal
-): Promise<{ ok: boolean; text: string }> {
+): Promise<ServerWebToolResult> {
   const name = tc.function.name;
   const args = safeParseArgs(tc.function.arguments);
   const ctrl = new AbortController();
@@ -260,7 +302,13 @@ async function executeServerWebTool(
   try {
     if (name === 'web_search' || name === 'search_web') {
       const query = String(args.query || args.q || '').trim();
-      if (!query) return { ok: false, text: 'Missing search query.' };
+      if (!query) {
+        return {
+          ok: false,
+          text: JSON.stringify({ error: 'Missing search query.' }),
+          display: 'Missing search query.',
+        };
+      }
       const res = await fetch(`${origin}/api/tools/search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -268,11 +316,53 @@ async function executeServerWebTool(
         signal: ctrl.signal,
       });
       const text = await res.text();
-      return { ok: res.ok, text: text.slice(0, 12_000) };
+      const data = parseJsonBody(text);
+      if (!res.ok) {
+        const msg = extractToolErrorMessage(
+          data,
+          `Search failed (HTTP ${res.status}).`
+        );
+        return { ok: false, text: JSON.stringify({ error: msg }), display: msg };
+      }
+
+      const list: WebSearchResult[] = [];
+      const rawResults = data && Array.isArray(data.results) ? data.results : [];
+      for (const item of rawResults) {
+        if (!isRecord(item)) continue;
+        const url = typeof item.url === 'string' ? item.url.trim() : '';
+        const title = typeof item.title === 'string' ? item.title.trim() : '';
+        if (!url || !title) continue;
+        const host =
+          (typeof item.hostname === 'string' && item.hostname.trim()) ||
+          hostnameFromUrl(url) ||
+          'web';
+        list.push({
+          title: title.slice(0, 180),
+          url,
+          snippet:
+            typeof item.snippet === 'string'
+              ? item.snippet.replace(/\s+/g, ' ').trim().slice(0, 420)
+              : '',
+          hostname: host,
+        });
+      }
+
+      return {
+        ok: true,
+        text: text.slice(0, 12_000),
+        display: list.length > 0 ? '' : 'No results found.',
+        searchResults: list,
+      };
     }
 
     const url = String(args.url || '').trim();
-    if (!url) return { ok: false, text: 'Missing URL to fetch.' };
+    if (!url) {
+      return {
+        ok: false,
+        text: JSON.stringify({ error: 'Missing URL to fetch.' }),
+        display: 'Missing URL to fetch.',
+      };
+    }
     const res = await fetch(`${origin}/api/tools/fetch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -280,10 +370,29 @@ async function executeServerWebTool(
       signal: ctrl.signal,
     });
     const text = await res.text();
-    return { ok: res.ok, text: text.slice(0, 16_000) };
+    const data = parseJsonBody(text);
+    if (!res.ok) {
+      const msg = extractToolErrorMessage(
+        data,
+        `Fetch failed (HTTP ${res.status}).`
+      );
+      return { ok: false, text: JSON.stringify({ error: msg }), display: msg };
+    }
+
+    const title =
+      data && typeof data.title === 'string' ? data.title.trim().slice(0, 200) : '';
+    const content =
+      data && typeof data.content === 'string' ? data.content : '';
+    return {
+      ok: true,
+      text: text.slice(0, 16_000),
+      display: content.replace(/\s+/g, ' ').trim().slice(0, 1_200),
+      ...(title ? { fetchedTitle: title } : {}),
+    };
   } catch (err) {
     if (signal.aborted) throw err;
-    return { ok: false, text: err instanceof Error ? err.message : 'Tool execution failed.' };
+    const msg = err instanceof Error ? err.message : 'Tool execution failed.';
+    return { ok: false, text: JSON.stringify({ error: msg }), display: msg };
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', onAbort);
@@ -927,8 +1036,13 @@ export async function runChatJob(params: {
         const res = await executeServerWebTool(origin, tc, ctrl.signal);
         rec.status = res.ok ? 'success' : 'error';
         rec.result = res.text;
-        rec.output = res.text.slice(0, 4000);
+        rec.output = res.display.slice(0, 4000);
+        if (res.searchResults && res.searchResults.length > 0) {
+          rec.searchResults = res.searchResults;
+        }
+        if (res.fetchedTitle) rec.fetchedTitle = res.fetchedTitle;
         rec.finishedAt = Date.now();
+        rec.durationMs = rec.finishedAt - rec.startedAt;
         dirty = true;
         await flush(true);
 
