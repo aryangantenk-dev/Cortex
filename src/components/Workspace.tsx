@@ -3467,7 +3467,7 @@ export function Workspace() {
     stopSpeech();
     setConversations([]);
     setActiveId(null);
-    notify(tRef.current("toast.allThreadsCleared"));
+    notify(tRef.current("toast.allChatsCleared"));
   }, [cancelActiveJobOnServer, notify, stopSpeech]);
 
   const handleBootSandbox = useCallback(() => {
