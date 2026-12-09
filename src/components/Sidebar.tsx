@@ -176,7 +176,7 @@ export const Sidebar = memo(function Sidebar({
               className="pressable flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-bubble)]"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
-              <span>{t("sidebar.newThread")}</span>
+              <span>{t("sidebar.newChat")}</span>
             </button>
 
             {conversations.length > 0 && (
@@ -283,9 +283,9 @@ export const Sidebar = memo(function Sidebar({
                                 }
                               }}
                               className="min-w-0 flex-1 cursor-pointer truncate text-left text-[13px] font-medium"
-                              title={!conv.title ? t("sidebar.untitled") : conv.title === "New thread" ? t("sidebar.newThread") : conv.title}
+                              title={!conv.title ? t("sidebar.untitled") : conv.title === "New chat" ? t("sidebar.newChat") : conv.title}
                             >
-                              {!conv.title ? t("sidebar.untitled") : conv.title === "New thread" ? t("sidebar.newThread") : conv.title}
+                              {!conv.title ? t("sidebar.untitled") : conv.title === "New chat" ? t("sidebar.newChat") : conv.title}
                             </button>
 
                             <div
@@ -302,7 +302,7 @@ export const Sidebar = memo(function Sidebar({
                                   setEditingId(conv.id);
                                   setEditDraft(conv.title || "");
                                 }}
-                                aria-label={t("sidebar.renameAria", { title: !conv.title ? t("sidebar.threadFallback") : conv.title === "New thread" ? t("sidebar.newThread") : conv.title })}
+                                aria-label={t("sidebar.renameAria", { title: !conv.title ? t("sidebar.chatFallback") : conv.title === "New chat" ? t("sidebar.newChat") : conv.title })}
                                 title={t("sidebar.rename")}
                                 className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--ink-faint)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
                               >
@@ -314,7 +314,7 @@ export const Sidebar = memo(function Sidebar({
                                   e.stopPropagation();
                                   onDelete(conv.id);
                                 }}
-                                aria-label={t("sidebar.deleteAria", { title: !conv.title ? t("sidebar.threadFallback") : conv.title === "New thread" ? t("sidebar.newThread") : conv.title })}
+                                aria-label={t("sidebar.deleteAria", { title: !conv.title ? t("sidebar.chatFallback") : conv.title === "New chat" ? t("sidebar.newChat") : conv.title })}
                                 title={t("sidebar.delete")}
                                 className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--ink-faint)] hover:bg-[var(--bg-subtle)] hover:text-red-400"
                               >

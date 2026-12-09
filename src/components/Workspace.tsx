@@ -3097,16 +3097,16 @@ export function Workspace() {
       let historyForApi: ChatMessageType[] = [userMsg];
 
       if (!targetConvId || !existingConv) {
-        const newConv: Conversation = {
-          id: createId("conv"),
-          title: makeTitleFromPrompt(titleSeed),
-          messages: [userMsg, assistantMsg],
-          createdAt: now,
-          updatedAt: now,
-          model: curSettings.model,
-          pinned: false,
-          reasoningEffort: curSettings.reasoningEffort,
-        };
+  const newConv: Conversation = {
+    id: createId("conv"),
+    title: makeTitleFromPrompt(titleSeed),
+    messages: [userMsg, assistantMsg],
+    createdAt: now,
+    updatedAt: now,
+    model: curSettings.model,
+    pinned: false,
+    reasoningEffort: curSettings.reasoningEffort,
+  };
         targetConvId = newConv.id;
         setConversations((prev) => [newConv, ...prev]);
         setActiveId(newConv.id);
