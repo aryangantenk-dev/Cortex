@@ -1,4 +1,19 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "../../../../auth";
+import {
+  CreditServiceError,
+  IMAGE_GENERATION_CREDITS,
+  getCreditSnapshot,
+  isValidCreditRequestId,
+  readInternalCreditHeaders,
+  releaseCreditReservation,
+  reserveCredit,
+  resolveCreditIdentity,
+  settleCreditReservation,
+  withCreditCookie,
+  type CreditIdentity,
+} from "@/lib/credits";
 import {
   IMAGE_DIMENSION_MAP,
   IMAGE_RATIOS,
@@ -468,6 +483,7 @@ async function buildSafeClientResponse(params: {
     durationMs: Date.now() - startedAt,
     mode,
     referenceCount,
+    creditsCharged: IMAGE_GENERATION_CREDITS,
   });
 }
 
@@ -496,6 +512,7 @@ export async function POST(req: NextRequest) {
     ratio?: unknown;
     images?: unknown;
     returnBase64?: unknown;
+    creditRequestId?: unknown;
   };
 
   try {
@@ -546,7 +563,106 @@ export async function POST(req: NextRequest) {
         ? "img2img"
         : "compose";
 
-  const modelChain = buildOrderedModelChain();
+  const internalCreditContext = readInternalCreditHeaders(req.headers);
+  let identity: CreditIdentity | null = null;
+  let ownerKey: string;
+  let isGuest: boolean;
+  let requestId: string;
+  try {
+    if (internalCreditContext) {
+      ownerKey = internalCreditContext.ownerKey;
+      isGuest = ownerKey.startsWith("guest:");
+      requestId = internalCreditContext.operationId;
+      await getCreditSnapshot(ownerKey, isGuest ? "guest" : "user");
+    } else {
+      let sessionEmail: string | null = null;
+      try {
+        sessionEmail = (await auth())?.user?.email ?? null;
+      } catch {
+        // Guest image generation remains available if optional OAuth configuration is absent.
+      }
+      identity = await resolveCreditIdentity(req, sessionEmail);
+      ownerKey = identity.ownerKey;
+      isGuest = identity.isGuest;
+      const suppliedId = typeof payload.creditRequestId === "string" ? payload.creditRequestId : "";
+      requestId = isValidCreditRequestId(suppliedId) ? suppliedId : crypto.randomUUID();
+    }
+  } catch (error) {
+    const message = error instanceof CreditServiceError
+      ? error.message
+      : "Credit service is temporarily unavailable.";
+    return NextResponse.json(
+      { error: message, code: "CREDIT_SERVICE_UNAVAILABLE" },
+      { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  }
+
+  const creditReservationKey = `image:${requestId}`;
+  const applyCreditCookie = (response: NextResponse) =>
+    identity
+      ? withCreditCookie(
+          response,
+          identity,
+          req.nextUrl.protocol === "https:" || process.env.NODE_ENV === "production"
+        )
+      : response;
+
+  let reservation;
+  try {
+    reservation = await reserveCredit({
+      ownerKey,
+      reservationKey: creditReservationKey,
+      kind: "image",
+      amount: IMAGE_GENERATION_CREDITS,
+      expiresInSeconds: 15 * 60,
+      metadata: { size, ratio, mode, referenceCount: referenceImages.length },
+    });
+  } catch (error) {
+    const message = error instanceof CreditServiceError
+      ? error.message
+      : "Credit service is temporarily unavailable.";
+    return applyCreditCookie(
+      NextResponse.json(
+        { error: message, code: "CREDIT_SERVICE_UNAVAILABLE" },
+        { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } }
+      )
+    );
+  }
+
+  if (!reservation.ok) {
+    const status = reservation.code === "CREDITS_INSUFFICIENT" ? 402 : 409;
+    return applyCreditCookie(
+      NextResponse.json(
+        {
+          error: reservation.code === "CREDITS_INSUFFICIENT"
+            ? "Image generation requires 5 credits."
+            : "This image credit request could not be started. Please retry.",
+          code: reservation.code || "CREDIT_RESERVATION_FAILED",
+          requiresSignIn: isGuest,
+          available: reservation.available,
+        },
+        { status, headers: { "Cache-Control": "no-store, max-age=0" } }
+      )
+    );
+  }
+
+  if (reservation.status === "settled" && reservation.result && typeof reservation.result === "object") {
+    return applyCreditCookie(
+      NextResponse.json(reservation.result, { headers: { "Cache-Control": "no-store, max-age=0" } })
+    );
+  }
+  if (reservation.existing && reservation.status === "reserved") {
+    return applyCreditCookie(
+      NextResponse.json(
+        { error: "Image generation for this request is already in progress.", code: "IMAGE_REQUEST_IN_PROGRESS" },
+        { status: 409, headers: { "Cache-Control": "no-store, max-age=0" } }
+      )
+    );
+  }
+
+  let settlementAttempted = false;
+  try {
+    const modelChain = buildOrderedModelChain();
   const startedAt = Date.now();
   const maxTotalAttempts = Math.min(
     10,
@@ -636,7 +752,7 @@ export async function POST(req: NextRequest) {
 
     for (const keySlot of keysToTry) {
       if (req.signal.aborted) {
-        return NextResponse.json({ error: "Cancelled." }, { status: 499 });
+        return applyCreditCookie(NextResponse.json({ error: "Cancelled." }, { status: 499 }));
       }
       if (totalAttempts >= maxTotalAttempts) {
         stopAll = true;
@@ -652,7 +768,7 @@ export async function POST(req: NextRequest) {
       const attempt = await tryWithKeyAndModel(keySlot, candidateModel, timeoutMs);
 
       if (attempt.failureKind === "abort" || req.signal.aborted) {
-        return NextResponse.json({ error: "Cancelled." }, { status: 499 });
+        return applyCreditCookie(NextResponse.json({ error: "Cancelled." }, { status: 499 }));
       }
 
       if (attempt.ok && (attempt.url || attempt.dataUrl)) {
@@ -669,7 +785,31 @@ export async function POST(req: NextRequest) {
         if (safeRes) {
           keyCooldownUntil.delete(keySlot.slot);
           modelCooldownUntil.delete(candidateModel);
-          return safeRes;
+          const resultBody = {
+            ...((await safeRes.clone().json()) as Record<string, unknown>),
+            creditsCharged: IMAGE_GENERATION_CREDITS,
+          };
+          settlementAttempted = true;
+          const settlement = await settleCreditReservation({
+            reservationKey: creditReservationKey,
+            actualAmount: IMAGE_GENERATION_CREDITS,
+            result: resultBody,
+            metadata: { size, ratio, mode, referenceCount: referenceImages.length },
+          });
+          if (!settlement.ok || settlement.chargedAmount === undefined) {
+            return applyCreditCookie(
+              NextResponse.json(
+                { error: "Credit settlement could not be completed. Please retry shortly.", code: "CREDIT_SETTLEMENT_FAILED" },
+                { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } }
+              )
+            );
+          }
+          return applyCreditCookie(
+            NextResponse.json(
+              { ...resultBody, creditsCharged: settlement.chargedAmount },
+              { headers: { "Cache-Control": "no-store, max-age=0" } }
+            )
+          );
         }
         lastError = {
           ok: false,
@@ -749,7 +889,7 @@ export async function POST(req: NextRequest) {
         retryTimeout
       );
       if (retryAttempt.failureKind === "abort" || req.signal.aborted) {
-        return NextResponse.json({ error: "Cancelled." }, { status: 499 });
+        return applyCreditCookie(NextResponse.json({ error: "Cancelled." }, { status: 499 }));
       }
       if (retryAttempt.ok && (retryAttempt.url || retryAttempt.dataUrl)) {
         const safeRes = await buildSafeClientResponse({
@@ -765,7 +905,31 @@ export async function POST(req: NextRequest) {
         if (safeRes) {
           keyCooldownUntil.delete(retryKey.slot);
           modelCooldownUntil.delete(PRIMARY_INTERNAL_MODEL);
-          return safeRes;
+          const resultBody = {
+            ...((await safeRes.clone().json()) as Record<string, unknown>),
+            creditsCharged: IMAGE_GENERATION_CREDITS,
+          };
+          settlementAttempted = true;
+          const settlement = await settleCreditReservation({
+            reservationKey: creditReservationKey,
+            actualAmount: IMAGE_GENERATION_CREDITS,
+            result: resultBody,
+            metadata: { size, ratio, mode, referenceCount: referenceImages.length },
+          });
+          if (!settlement.ok || settlement.chargedAmount === undefined) {
+            return applyCreditCookie(
+              NextResponse.json(
+                { error: "Credit settlement could not be completed. Please retry shortly.", code: "CREDIT_SETTLEMENT_FAILED" },
+                { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } }
+              )
+            );
+          }
+          return applyCreditCookie(
+            NextResponse.json(
+              { ...resultBody, creditsCharged: settlement.chargedAmount },
+              { headers: { "Cache-Control": "no-store, max-age=0" } }
+            )
+          );
         }
       }
       lastError = retryAttempt;
@@ -789,5 +953,16 @@ export async function POST(req: NextRequest) {
                 lastError?.error || "Image generation failed. Please try again."
               );
 
-  return NextResponse.json({ error: friendlyError }, { status: statusCode });
+  return applyCreditCookie(
+    NextResponse.json(
+      { error: friendlyError, code: "IMAGE_GENERATION_FAILED" },
+      { status: statusCode }
+    )
+  );
+  } finally {
+    if (!settlementAttempted) {
+      await releaseCreditReservation(creditReservationKey, "image_generation_failed")
+        .catch(() => undefined);
+    }
+  }
 }

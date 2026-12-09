@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   ALL_CATALOG_MODELS,
   CORTEX_MAX_MODEL_ID,
+  DEFAULT_CORTEX_MODEL,
   EXCLUDED_DIRECT_SLUGS,
   OPENROUTER_MODELS,
   ORCAROUTER_MODELS,
@@ -124,8 +125,9 @@ export async function GET() {
   return NextResponse.json(
     {
       connected: anyConnected,
-      defaultModel: CORTEX_MAX_MODEL_ID,
-      primaryAvailable: anyConnected,
+      defaultModel: DEFAULT_CORTEX_MODEL,
+      primaryAvailable:
+        directEnabled && (liveDirectIds.size === 0 || liveDirectIds.has(DEFAULT_CORTEX_MODEL)),
       availableModels: Array.from(availableSet),
       curated,
     },

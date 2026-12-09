@@ -97,7 +97,7 @@ export const SignInModal = React.memo(function SignInModal({
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      await signIn("google", { redirectTo: window.location.pathname || "/" });
+      await signIn("google", { callbackUrl: window.location.pathname || "/", redirect: true });
     } catch {
       setSubmitting(false);
       setErrorMsg(t("auth.signInFailed"));
@@ -273,7 +273,7 @@ export const AuthControls = React.memo(function AuthControls({
     setSigningOut(true);
     setMenuOpen(false);
     try {
-      await signOut({ redirectTo: "/app" });
+      await signOut({ callbackUrl: "/app", redirect: true });
     } catch {
       setSigningOut(false);
     }
