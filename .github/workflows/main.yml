@@ -1,0 +1,19 @@
+name: Ekstrak Semua Folder
+on:
+  workflow_dispatch:
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak semua isi ZIP
+        run: |
+          unzip -o "cortex-source-for-repo.zip"
+          rm "cortex-source-for-repo.zip"
+      - name: Simpan hasil ekstrak
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add .
+          git commit -m "Ekstrak otomatis"
+          git push
