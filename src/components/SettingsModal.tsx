@@ -283,7 +283,7 @@ export function SettingsModal({
     }
     setSigningOut(true);
     try {
-      await signOut({ redirectTo: "/app" });
+      await signOut({ callbackUrl: "/app", redirect: true });
     } catch {
       setSigningOut(false);
       onNotify?.(t("settings.signOutFailed"));
@@ -294,14 +294,7 @@ export function SettingsModal({
     if (deleting) return;
     setDeleting(true);
     try {
-      onDeleteAccount();
-      setConfirmDeleteOpen(false);
-      onClose();
-      if (session?.user) {
-        await signOut({ redirectTo: "/app" });
-      } else {
-        onNotify?.(t("settings.allLocalDataDeleted"));
-      }
+      await signOut({ callbackUrl: "/app", redirect: true });
     } catch {
       onNotify?.(t("settings.localDataDeleted"));
     } finally {

@@ -105,6 +105,7 @@ export interface PromptComposerProps {
   onSelectModel: (modelId: string) => void;
   imageGenEnabled: boolean;
   isStreaming: boolean;
+  isSendDisabled?: boolean;
   onSubmit: (
     text: string,
     attachments: ComposerAttachment[],
@@ -115,6 +116,12 @@ export interface PromptComposerProps {
   onNotify?: (message: string) => void;
   placeholder?: string;
   autoFocus?: boolean;
+}
+
+function shouldUseNewlineOnEnter(): boolean {
+  if (typeof window === "undefined") return false;
+  const coarsePointer = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  return coarsePointer || (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0);
 }
 
 function formatBytes(bytes: number): string {
@@ -195,6 +202,7 @@ export const PromptComposer = memo(
       onSelectModel,
       imageGenEnabled,
       isStreaming,
+      isSendDisabled = false,
       onSubmit,
       onStop,
       onOpenSettings,
@@ -696,14 +704,18 @@ export const PromptComposer = memo(
             (nativeIsComposing && CJK_KANA_RE.test(compositionDataRef.current));
           if (isCjkCandidateConfirm) return;
 
-          if (e.metaKey || e.ctrlKey || !e.shiftKey) {
+          if (!shouldUseNewlineOnEnter() && (e.metaKey || e.ctrlKey || !e.shiftKey)) {
             e.preventDefault();
             doSubmit();
           }
           return;
         }
 
-        if ((e.key === "Unidentified" || nativeEvt.keyCode === 229) && !e.shiftKey) {
+        if (
+          !shouldUseNewlineOnEnter() &&
+          (e.key === "Unidentified" || nativeEvt.keyCode === 229) &&
+          !e.shiftKey
+        ) {
           softKeyEnterAtRef.current = Date.now();
         }
       },
@@ -721,6 +733,10 @@ export const PromptComposer = memo(
         }
         if (shiftHeldOnKeyDownRef.current) return;
         if (CJK_KANA_RE.test(compositionDataRef.current)) return;
+        if (shouldUseNewlineOnEnter()) {
+          softKeyEnterAtRef.current = 0;
+          return;
+        }
 
         if (Date.now() - softKeyEnterAtRef.current < 150) {
           e.preventDefault();
@@ -757,7 +773,7 @@ export const PromptComposer = memo(
       (imageToolActive || isSlashImage || (editingImageHint && hasImageAtt));
 
     const effortBars = EFFORT_LEVEL[reasoningEffort] ?? 2;
-    const canSend = !isStreaming && (hasText || attachments.length > 0);
+    const canSend = !isStreaming && !isSendDisabled && (hasText || attachments.length > 0);
     const activePlaceholder =
       editingImageHint && hasImageAtt
         ? t("composer.describeEdit")
@@ -900,7 +916,7 @@ export const PromptComposer = memo(
             onCompositionEnd={handleCompositionEnd}
             placeholder={activePlaceholder}
             aria-label={t("composer.messageAria")}
-            enterKeyHint="send"
+            enterKeyHint="enter"
             style={{ height: `${MIN_TEXTAREA_HEIGHT}px`, overflowY: "hidden" }}
             className="editorial-scroll block max-h-[180px] w-full resize-none bg-transparent text-[15px] leading-[1.5] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none sm:text-[14.5px]"
           />

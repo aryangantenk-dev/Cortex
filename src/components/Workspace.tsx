@@ -5,7 +5,7 @@ import { useI18n } from "@/components/LocaleProvider";
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
-import { ArrowDown, Download, Menu, RotateCcw, SquarePen, X } from "lucide-react";
+import { ArrowDown, Coins, Download, Menu, RotateCcw, SquarePen, X } from "lucide-react";
 import { SignInModal } from "@/components/AuthControls";
 import { ChatMessage, type CompatMessage } from "@/components/ChatMessage";
 import {
@@ -67,6 +67,7 @@ import {
   type ImageSize,
 } from "@/lib/image-tools";
 import { createId } from "@/lib/storage";
+import { addImageCredits, mergeCreditUsage } from "@/lib/credit-usage";
 import {
   CURATED_MODELS,
   getModelDisplayLabel,
@@ -90,7 +91,8 @@ const STORAGE_TTS_SPEED_KEY = "kimi_editorial_tts_speed_v1";
 
 const GUEST_SCOPE = "__guest__";
 const MAX_TOOL_ROUNDS = 5;
-const DEFAULT_MODEL = CURATED_MODELS[0]?.id || "cortex/max";
+const DEFAULT_MODEL = CURATED_MODELS[0]?.id || "nvidia/nemotron-3-ultra-550b-a55b";
+const PREVIOUS_DEFAULT_MODEL_IDS = new Set(["moonshotai/kimi-k3.1-pro", "cortex/max"]);
 const DEFAULT_MAX_TOKENS = 16384;
 const POLL_INTERVAL_MS = 240;
 const BASE_DOC_TITLE = "Cortex — AI Workspace";
@@ -107,10 +109,10 @@ const TRIVIAL_GREETING_RE =
 const TTS_SPEEDS = [0.85, 1, 1.25, 1.5] as const;
 
 const FALLBACK_MODEL_IDS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron 3 Ultra 550B" },
   { id: "cortex/max", label: "max" },
   { id: "tencent/hy4-preview", label: "Hunyuan 4 Preview" },
   { id: "deepseek/deepseek-v4.1-flash", label: "DeepSeek V4.1 Flash" },
-  { id: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron 3 Ultra" },
 ];
 
 const DEFAULT_SETTINGS: WorkspaceSettings = {
@@ -126,6 +128,14 @@ interface NormalizedUsage {
   promptTokens: number;
   completionTokens: number;
   totalTokens: number;
+  credits?: number;
+}
+
+interface CreditBalanceState {
+  balance: number;
+  available: number;
+  held: number;
+  isGuest: boolean;
 }
 
 type MessagePatch = {
@@ -215,6 +225,8 @@ interface StreamTurnResult {
   toolCalls: ApiToolCall[];
   usage?: NormalizedUsage;
   error?: string;
+  errorCode?: string;
+  requiresSignIn?: boolean;
 }
 
 function normalizeEmailScope(email?: string | null): string | null {
@@ -342,8 +354,16 @@ function normalizeUsage(raw: unknown): NormalizedUsage | undefined {
       : typeof u.total_tokens === "number"
         ? u.total_tokens
         : prompt + completion;
-  if (prompt === 0 && completion === 0 && total === 0) return undefined;
-  return { promptTokens: prompt, completionTokens: completion, totalTokens: total };
+  const credits = typeof u.credits === "number" && Number.isFinite(u.credits)
+    ? Math.max(0, u.credits)
+    : undefined;
+  if (prompt === 0 && completion === 0 && total === 0 && credits === undefined) return undefined;
+  return {
+    promptTokens: prompt,
+    completionTokens: completion,
+    totalTokens: total,
+    ...(credits !== undefined ? { credits } : {}),
+  };
 }
 
 /** Scrubs legacy external vendor URLs & model slugs when hydrating localStorage threads */
@@ -488,7 +508,10 @@ function readStoredSettings(email: string | null): WorkspaceSettings {
           : DEFAULT_MODEL;
     return {
       theme: parsed.theme === "light" ? "light" : "dark",
-      model: isLegacyImageModelId(rawModel) ? DEFAULT_MODEL : rawModel,
+      model:
+        isLegacyImageModelId(rawModel) || PREVIOUS_DEFAULT_MODEL_IDS.has(rawModel)
+          ? DEFAULT_MODEL
+          : rawModel,
       reasoningEffort: effort,
       systemPrompt: typeof parsed.systemPrompt === "string" ? parsed.systemPrompt : "",
       temperature:
@@ -886,6 +909,11 @@ export function Workspace() {
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [guestChatCount, setGuestChatCount] = useState(0);
+  const [creditBalance, setCreditBalance] = useState<CreditBalanceState | null>(null);
+  const [creditStatus, setCreditStatus] = useState<"loading" | "ready" | "error">("loading");
+  const creditStatusRef = useRef<"loading" | "ready" | "error">("loading");
+  const creditFetchSeqRef = useRef(0);
+  creditStatusRef.current = creditStatus;
   const [lightbox, setLightbox] = useState<{
     src: string;
     name: string;
@@ -949,6 +977,33 @@ export function Workspace() {
     setToast(sanitizePublicText(message));
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const refreshCredits = useCallback(async () => {
+    const requestSeq = ++creditFetchSeqRef.current;
+    setCreditStatus("loading");
+    try {
+      const response = await fetch("/api/credits", { cache: "no-store" });
+      if (!response.ok) throw new Error("Credit balance unavailable.");
+      const data = (await response.json()) as {
+        balance?: number;
+        available?: number;
+        held?: number;
+        isGuest?: boolean;
+      };
+      if (requestSeq !== creditFetchSeqRef.current) return;
+      setCreditBalance({
+        balance: Math.max(0, Number(data.balance) || 0),
+        available: Math.max(0, Number(data.available) || 0),
+        held: Math.max(0, Number(data.held) || 0),
+        isGuest: Boolean(data.isGuest),
+      });
+      setCreditStatus("ready");
+    } catch {
+      if (requestSeq !== creditFetchSeqRef.current) return;
+      setCreditBalance(null);
+      setCreditStatus("error");
+    }
   }, []);
 
   const stopSpeech = useCallback(() => {
@@ -1053,6 +1108,11 @@ export function Workspace() {
   useEffect(() => {
     void fetchModels(false);
   }, [fetchModels]);
+
+  useEffect(() => {
+    if (sessionStatus === "loading") return;
+    void refreshCredits();
+  }, [sessionStatus, userEmail, refreshCredits]);
 
   const activeConversation = useMemo(
     () => conversations.find((c) => c.id === activeId) ?? null,
@@ -1161,6 +1221,7 @@ export function Workspace() {
           size,
           ratio,
           images: refs.length > 0 ? refs : undefined,
+          creditRequestId: crypto.randomUUID(),
         }),
       });
 
@@ -1173,10 +1234,19 @@ export function Workspace() {
         revisedPrompt?: string | null;
         mode?: "text2img" | "img2img" | "compose";
         referenceCount?: number;
+        creditsCharged?: number;
+        code?: string;
+        requiresSignIn?: boolean;
         error?: string;
       };
 
       if (!res.ok || !data.url || !isSafeLocalImageUrl(data.url)) {
+        if (data.code === "CREDITS_INSUFFICIENT") {
+          if (data.requiresSignIn) setSignInOpen(true);
+          throw new Error(
+            tRef.current(data.requiresSignIn ? "credits.signInRequired" : "credits.insufficient")
+          );
+        }
         throw new Error(data.error || `Image generation failed (HTTP ${res.status}).`);
       }
 
@@ -1252,10 +1322,21 @@ export function Workspace() {
           opts?.replaceImageId && opts.existingImages?.length
             ? opts.existingImages.map((img) => (img.id === opts.replaceImageId ? item : img))
             : [item];
+        const existingMessage = conversationsRef.current
+          .find((conv) => conv.id === convId)
+          ?.messages.find((msg) => msg.id === assistantMsgId) as CompatMessage | undefined;
+        const priorUsage = normalizeUsage(existingMessage?.usage);
+        const priorCredits = priorUsage?.credits ??
+          (priorUsage ? Math.round((priorUsage.totalTokens / 3)) / 1_000 : undefined);
+        const usageWithNewImage = addImageCredits(
+          priorUsage ? { ...priorUsage, credits: priorCredits } : undefined,
+          1
+        );
 
         patchAssistantMessage(convId, assistantMsgId, {
           isGeneratingImage: false,
           generatedImages: nextImages,
+          usage: usageWithNewImage,
           error: undefined,
         });
 
@@ -1281,9 +1362,10 @@ export function Workspace() {
         setStreamingMsgId(null);
         setStreamingStatusNote(null);
         wentHiddenDuringJobRef.current = false;
+        void refreshCredits();
       }
     },
-    [notify, patchAssistantMessage, requestGeneratedImage]
+    [notify, patchAssistantMessage, refreshCredits, requestGeneratedImage]
   );
 
   const executeClientToolCalls = useCallback(
@@ -1305,9 +1387,11 @@ export function Workspace() {
       accumulatedReasoning: string,
       totalThinkingMs: number,
       totalUsage: NormalizedUsage | undefined,
-      signal: AbortSignal
+      signal: AbortSignal,
+      onImageGenerated: () => void
     ): Promise<ApiChatMessage[]> => {
       const results: ApiChatMessage[] = [];
+      let clientImagesGenerated = 0;
       let beforeTextPending = turnContent.trim();
 
       const sync = (extra?: Partial<MessagePatch>) => {
@@ -1322,7 +1406,7 @@ export function Workspace() {
               : undefined,
           generatedImages:
             allGeneratedImages.length > 0 ? [...allGeneratedImages] : undefined,
-          usage: totalUsage,
+          usage: addImageCredits(totalUsage, clientImagesGenerated),
           ...extra,
         });
       };
@@ -1383,6 +1467,8 @@ export function Workspace() {
               signal,
             });
             allGeneratedImages.push(item);
+            clientImagesGenerated += 1;
+            onImageGenerated();
             toolResultForModel = JSON.stringify({
               ok: true,
               rendered_inline: true,
@@ -1607,6 +1693,7 @@ export function Workspace() {
         model: opts.model,
         reasoningEffort: opts.reasoningEffort,
         maxTokens: opts.maxTokens,
+        creditRequestId: crypto.randomUUID(),
         systemPrompt: opts.systemPrompt?.trim() || undefined,
         tools: opts.tools && opts.tools.length > 0 ? opts.tools : undefined,
         toolChoice: opts.tools && opts.tools.length > 0 ? opts.toolChoice : undefined,
@@ -1623,12 +1710,21 @@ export function Workspace() {
 
       if (!response.ok) {
         let errMsg = `Request failed (${response.status})`;
+        let errorCode: string | undefined;
+        let requiresSignIn = false;
         try {
           const text = await response.text();
           if (text) {
             try {
-              const parsed = JSON.parse(text) as { error?: string; message?: string };
+              const parsed = JSON.parse(text) as {
+                error?: string;
+                message?: string;
+                code?: string;
+                requiresSignIn?: boolean;
+              };
               errMsg = parsed.error || parsed.message || errMsg;
+              errorCode = parsed.code;
+              requiresSignIn = Boolean(parsed.requiresSignIn);
             } catch {
               errMsg = text.slice(0, 260);
             }
@@ -1636,7 +1732,14 @@ export function Workspace() {
         } catch {
           // Keep default
         }
-        return { content: "", reasoning: "", toolCalls: [], error: sanitizePublicText(errMsg) };
+        return {
+          content: "",
+          reasoning: "",
+          toolCalls: [],
+          error: sanitizePublicText(errMsg),
+          errorCode,
+          requiresSignIn,
+        };
       }
 
       if (!response.body) {
@@ -1788,6 +1891,7 @@ export function Workspace() {
       toolExecutions: ToolExecution[];
       usage?: NormalizedUsage;
       error?: string;
+      errorCode?: string;
       generatedImages?: GeneratedImageItem[];
     }> => {
       const scopeEmail = userEmailRef.current;
@@ -1955,6 +2059,7 @@ export function Workspace() {
               usage: usageNorm,
               generatedImages: serverImages,
               error: data.error ? sanitizePublicText(data.error) : undefined,
+              errorCode: typeof data.errorCode === "string" ? data.errorCode : undefined,
             };
           }
         } catch (err) {
@@ -2128,6 +2233,8 @@ export function Workspace() {
       let accumulatedReasoning = "";
       let totalThinkingMs = 0;
       let totalUsage: NormalizedUsage | undefined;
+      let clientImageCount = 0;
+      const usageWithClientImages = () => addImageCredits(totalUsage, clientImageCount) as NormalizedUsage | undefined;
       const toolSummaryLog: string[] = [];
       let useSseFallback = false;
 
@@ -2191,13 +2298,14 @@ export function Workspace() {
             signal: controller.signal,
           });
           allGeneratedImages.push(item);
+          clientImageCount += 1;
           patchAssistantMessage(convId, assistantMsgId, {
             content: "",
             isGeneratingImage: false,
             generatedImages: [...allGeneratedImages],
             reasoning: accumulatedReasoning || undefined,
             thinkingDurationMs: totalThinkingMs || undefined,
-            usage: totalUsage,
+            usage: usageWithClientImages(),
             error: undefined,
           });
           return true;
@@ -2357,11 +2465,18 @@ export function Workspace() {
               }
 
               if (!createRes.ok) {
-                let errPayload: { fallback?: string; error?: string } = {};
+                let errPayload: {
+                  fallback?: string;
+                  error?: string;
+                  code?: string;
+                  requiresSignIn?: boolean;
+                } = {};
                 try {
                   errPayload = (await createRes.json()) as {
                     fallback?: string;
                     error?: string;
+                    code?: string;
+                    requiresSignIn?: boolean;
                   };
                 } catch {
                   // Ignore non-JSON
@@ -2369,6 +2484,17 @@ export function Workspace() {
                 if (errPayload.fallback === "sse") {
                   useSseFallback = true;
                   continue;
+                }
+                if (errPayload.code === "CREDITS_INSUFFICIENT") {
+                  if (errPayload.requiresSignIn) setSignInOpen(true);
+                  patchAssistantMessage(convId, assistantMsgId, {
+                    error: tRef.current(
+                      errPayload.requiresSignIn ? "credits.signInRequired" : "credits.insufficient"
+                    ),
+                    isThinking: false,
+                    isGeneratingImage: false,
+                  });
+                  return;
                 }
                 if (
                   (attachImageTool || attachWebTools || attachSandboxTools) &&
@@ -2463,8 +2589,23 @@ export function Workspace() {
 
             accumulatedReasoning = outcome.reasoning;
             totalThinkingMs = outcome.thinkingDurationMs;
-            totalUsage = outcome.usage ?? totalUsage;
+            totalUsage = mergeCreditUsage(totalUsage, outcome.usage);
             allToolExecutions = outcome.toolExecutions.map((t) => ({ ...t }));
+
+            if (outcome.errorCode === "CREDITS_INSUFFICIENT") {
+              if (!userEmailRef.current) setSignInOpen(true);
+              patchAssistantMessage(convId, assistantMsgId, {
+                content: outcome.content,
+                reasoning: outcome.reasoning || undefined,
+                usage: usageWithClientImages(),
+                isThinking: false,
+                isGeneratingImage: false,
+                error: tRef.current(
+                  userEmailRef.current ? "credits.insufficient" : "credits.signInRequired"
+                ),
+              });
+              return;
+            }
 
             if (outcome.status === "awaiting_tools" && outcome.toolCalls.length > 0) {
               const askCall = outcome.toolCalls.find(
@@ -2488,7 +2629,7 @@ export function Workspace() {
                       allToolExecutions.length > 0
                         ? allToolExecutions.map((t) => ({ ...t }))
                         : undefined,
-                    usage: totalUsage,
+                    usage: usageWithClientImages(),
                   });
                   setPendingQuestions({
                     batchId: createId("ask"),
@@ -2518,8 +2659,9 @@ export function Workspace() {
                 toolSummaryLog,
                 accumulatedReasoning,
                 totalThinkingMs,
-                totalUsage,
-                controller.signal
+                usageWithClientImages(),
+                controller.signal,
+                () => { clientImageCount += 1; }
               );
               apiMessages.push(...toolResults);
               roundOffset += 1;
@@ -2618,10 +2760,25 @@ export function Workspace() {
               completionTokens:
                 (totalUsage?.completionTokens ?? 0) + turn.usage.completionTokens,
               totalTokens: (totalUsage?.totalTokens ?? 0) + turn.usage.totalTokens,
+              ...((totalUsage?.credits !== undefined || turn.usage.credits !== undefined)
+                ? { credits: (totalUsage?.credits ?? 0) + (turn.usage.credits ?? 0) }
+                : {}),
             };
           }
 
           if (turn.error) {
+            if (turn.errorCode === "CREDITS_INSUFFICIENT") {
+              if (turn.requiresSignIn) setSignInOpen(true);
+              patchAssistantMessage(convId, assistantMsgId, {
+                error: tRef.current(
+                  turn.requiresSignIn ? "credits.signInRequired" : "credits.insufficient"
+                ),
+                usage: usageWithClientImages(),
+                isThinking: false,
+                isGeneratingImage: false,
+              });
+              return;
+            }
             if (allGeneratedImages.length > 0) {
               patchAssistantMessage(convId, assistantMsgId, {
                 error: undefined,
@@ -2632,7 +2789,7 @@ export function Workspace() {
                 ...(allGeneratedImages.length > 0
                   ? { generatedImages: [...allGeneratedImages] }
                   : {}),
-                usage: totalUsage,
+                usage: usageWithClientImages(),
               });
               return;
             }
@@ -2644,7 +2801,7 @@ export function Workspace() {
               reasoning: accumulatedReasoning || undefined,
               isThinking: false,
               thinkingDurationMs: totalThinkingMs || undefined,
-              usage: totalUsage,
+              usage: usageWithClientImages(),
             });
             return;
           }
@@ -2664,7 +2821,7 @@ export function Workspace() {
                   : undefined,
               generatedImages:
                 allGeneratedImages.length > 0 ? [...allGeneratedImages] : undefined,
-              usage: totalUsage,
+              usage: usageWithClientImages(),
               error:
                 !turn.content.trim() &&
                 allToolExecutions.length === 0 &&
@@ -2696,7 +2853,7 @@ export function Workspace() {
                   allToolExecutions.length > 0
                     ? allToolExecutions.map((t) => ({ ...t }))
                     : undefined,
-                usage: totalUsage,
+                usage: usageWithClientImages(),
               });
               setPendingQuestions({
                 batchId: createId("ask"),
@@ -2726,8 +2883,9 @@ export function Workspace() {
             toolSummaryLog,
             accumulatedReasoning,
             totalThinkingMs,
-            totalUsage,
-            controller.signal
+            usageWithClientImages(),
+            controller.signal,
+            () => { clientImageCount += 1; }
           );
           apiMessages.push(...toolResults);
           roundOffset += 1;
@@ -2762,12 +2920,14 @@ export function Workspace() {
         } catch {
           // Ignore storage quota issues
         }
+        void refreshCredits();
       }
     },
     [
       executeClientToolCalls,
       notify,
       patchAssistantMessage,
+      refreshCredits,
       requestGeneratedImage,
       streamSingleTurnSse,
       watchBackgroundJob,
@@ -2941,6 +3101,10 @@ export function Workspace() {
     ) => {
       const trimmed = promptText.trim();
       if ((!trimmed && attachedFiles.length === 0) || isStreamingRef.current) return;
+      if (creditStatusRef.current !== "ready") {
+        notify(tRef.current(creditStatusRef.current === "error" ? "credits.unavailable" : "credits.loading"));
+        return;
+      }
       setPendingQuestions(null);
 
       const existingConv = activeIdRef.current
@@ -2971,16 +3135,16 @@ export function Workspace() {
       let historyForApi: ChatMessageType[] = [userMsg];
 
       if (!targetConvId || !existingConv) {
-        const newConv: Conversation = {
-          id: createId("conv"),
-          title: makeTitleFromPrompt(titleSeed),
-          messages: [userMsg, assistantMsg],
-          createdAt: now,
-          updatedAt: now,
-          model: curSettings.model,
-          pinned: false,
-          reasoningEffort: curSettings.reasoningEffort,
-        };
+  const newConv: Conversation = {
+    id: createId("conv"),
+    title: makeTitleFromPrompt(titleSeed),
+    messages: [userMsg, assistantMsg],
+    createdAt: now,
+    updatedAt: now,
+    model: curSettings.model,
+    pinned: false,
+    reasoningEffort: curSettings.reasoningEffort,
+  };
         targetConvId = newConv.id;
         setConversations((prev) => [newConv, ...prev]);
         setActiveId(newConv.id);
@@ -3015,7 +3179,7 @@ export function Workspace() {
         allowAskQuestions: !opts?.suppressAskQuestions,
       });
     },
-    [runAssistantLoop, scrollToBottom]
+    [notify, runAssistantLoop, scrollToBottom]
   );
 
   const handleComposerSubmit = useCallback(
@@ -3341,7 +3505,7 @@ export function Workspace() {
     stopSpeech();
     setConversations([]);
     setActiveId(null);
-    notify(tRef.current("toast.allThreadsCleared"));
+    notify(tRef.current("toast.allChatsCleared"));
   }, [cancelActiveJobOnServer, notify, stopSpeech]);
 
   const handleBootSandbox = useCallback(() => {
@@ -3753,6 +3917,37 @@ export function Workspace() {
             onComplete={handleCompleteQuestions}
             onClose={handleDismissQuestions}
           />
+          <div className="mb-1 flex justify-end px-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (creditStatus === "error") {
+                  void refreshCredits();
+                } else if (creditBalance?.isGuest && creditBalance.available <= 0) {
+                  setSignInOpen(true);
+                }
+              }}
+              disabled={creditStatus === "loading"}
+              aria-label={
+                creditStatus === "ready" && creditBalance
+                  ? `${fmt.number(creditBalance.available, { maximumFractionDigits: 3 })} ${t("credits.balanceLabel")}`
+                  : t(creditStatus === "error" ? "credits.unavailable" : "credits.loading")
+              }
+              title={t("credits.rateInfo")}
+              className="inline-flex h-7 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-[10.5px] font-medium tabular-nums text-[var(--ink-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] disabled:cursor-wait disabled:opacity-70"
+            >
+              <Coins className="h-3 w-3" strokeWidth={1.7} aria-hidden="true" />
+              {creditStatus === "ready" && creditBalance ? (
+                <>
+                  <span>{fmt.number(creditBalance.available, { maximumFractionDigits: 3 })}</span>
+                  <span>{t("credits.balanceLabel")}</span>
+                  {creditBalance.isGuest && <span className="opacity-70">· {t("credits.guestLabel")}</span>}
+                </>
+              ) : (
+                <span>{t(creditStatus === "error" ? "credits.unavailable" : "credits.loading")}</span>
+              )}
+            </button>
+          </div>
           <PromptComposer
             ref={composerRef}
             draftKey={draftKey}
@@ -3764,6 +3959,7 @@ export function Workspace() {
             onSelectModel={handleSelectModel}
             imageGenEnabled={imageGenEnabled}
             isStreaming={isStreaming}
+            isSendDisabled={creditStatus !== "ready"}
             onSubmit={handleComposerSubmit}
             onStop={handleStop}
             onOpenSettings={handleOpenSettings}

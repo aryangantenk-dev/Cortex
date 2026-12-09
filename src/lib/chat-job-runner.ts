@@ -2,6 +2,13 @@ import crypto from 'crypto';
 import { after } from 'next/server';
 import { DEFAULT_CORTEX_MODEL, toPublicModelId } from '@/lib/model-catalog';
 import {
+  createInternalCreditHeaders,
+  creditsForTokens,
+  IMAGE_GENERATION_CREDITS,
+  releaseCreditReservation,
+  settleCreditReservation,
+} from '@/lib/credits';
+import {
   EPOCH_ISO,
   JOB_STALE_MS,
   JobPatch,
@@ -103,6 +110,7 @@ interface JobPayload {
   tools?: unknown[];
   toolChoice?: unknown;
   imageContext?: ImageContext;
+  billingOwnerKey?: string;
   budgetMs?: number;
   handoffMinMs?: number;
 }
@@ -178,6 +186,10 @@ function parsePayload(raw: unknown): JobPayload | null {
     tools: Array.isArray(raw.tools) ? raw.tools : undefined,
     toolChoice: raw.toolChoice,
     imageContext: isRecord(raw.imageContext) ? (raw.imageContext as ImageContext) : undefined,
+    billingOwnerKey:
+      typeof raw.billingOwnerKey === "string" && /^(?:user|guest):[a-f0-9]{64}$/.test(raw.billingOwnerKey)
+        ? raw.billingOwnerKey
+        : undefined,
     // Test-only knobs: the public create route never persists these, only direct DB writes can.
     budgetMs: typeof raw._budgetMs === 'number' ? raw._budgetMs : undefined,
     handoffMinMs: typeof raw._handoffMinMs === 'number' ? raw._handoffMinMs : undefined,
@@ -408,7 +420,12 @@ async function executeImageTool(params: {
   refs: string[];
   signal: AbortSignal;
   timeoutMs: number;
-}): Promise<{ ok: true; item: GeneratedImageItem } | { ok: false; error: string }> {
+  billingOwnerKey: string;
+  operationId: string;
+}): Promise<
+  | { ok: true; item: GeneratedImageItem }
+  | { ok: false; error: string; creditRequired?: boolean }
+> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), params.timeoutMs);
   const onAbort = () => ctrl.abort();
@@ -417,12 +434,16 @@ async function executeImageTool(params: {
   try {
     const res = await fetch(`${params.origin}/api/images`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...createInternalCreditHeaders(params.billingOwnerKey, params.operationId),
+      },
       body: JSON.stringify({
         prompt: params.prompt,
         size: params.size,
         ratio: params.ratio,
         images: params.refs.length > 0 ? params.refs : undefined,
+        creditRequestId: params.operationId,
       }),
       signal: ctrl.signal,
       cache: 'no-store',
@@ -442,7 +463,11 @@ async function executeImageTool(params: {
         typeof data.error === 'string' && data.error
           ? data.error
           : `Image generation failed (HTTP ${res.status}).`;
-      return { ok: false, error: reason };
+      return {
+        ok: false,
+        error: reason,
+        ...(data.code === "CREDITS_INSUFFICIENT" ? { creditRequired: true } : {}),
+      };
     }
 
     const rawMode = data.mode;
@@ -536,6 +561,7 @@ export async function tryResumeJob(
       checkpoint: null,
       image_gen: null,
     });
+    await releaseCreditReservation(`chat:${jobId}`, "job_worker_exhausted").catch(() => undefined);
   }
   return claim.result;
 }
@@ -577,6 +603,7 @@ export async function runChatJob(params: {
           },
       true
     );
+    await releaseCreditReservation(`chat:${jobId}`, "invalid_job_payload").catch(() => undefined);
     return;
   }
 
@@ -590,6 +617,11 @@ export async function runChatJob(params: {
   const deadlineMs = startedAt + budgetMs;
 
   const requestedModel = (payload.model || DEFAULT_CORTEX_MODEL).trim() || DEFAULT_CORTEX_MODEL;
+  const billingOwnerKey =
+    typeof payload.billingOwnerKey === "string" &&
+    /^(?:user|guest):[a-f0-9]{64}$/.test(payload.billingOwnerKey)
+      ? payload.billingOwnerKey
+      : null;
   const checkpoint = parseCheckpoint(row.checkpoint);
   const initialCount = payload.messages.length;
   const loopMessages: UpstreamMessage[] = [
@@ -723,14 +755,41 @@ export async function runChatJob(params: {
 
   const finalize = async (patch: JobPatch): Promise<void> => {
     if (finalized) return;
-    finalized = true;
     stopTimers();
     if (inFlight) await inFlight.catch(() => undefined);
     if (superseded) return;
+
+    const finalPatch: JobPatch = { ...patch };
+    if (billingOwnerKey) {
+      const measuredTokens = usageSum?.totalTokens ||
+        (usageSum?.promptTokens ?? 0) + (usageSum?.completionTokens ?? 0);
+      const tokenCharge = creditsForTokens(measuredTokens);
+      const settlement = await settleCreditReservation({
+        reservationKey: `chat:${jobId}`,
+        actualAmount: tokenCharge,
+        metadata: {
+          totalTokens: measuredTokens,
+          imageCount: generatedImages.length,
+          status: patch.status || "completed",
+        },
+      });
+      if (!settlement.ok || settlement.chargedAmount === undefined) {
+        throw new Error("Credit settlement could not be completed.");
+      }
+      const imageCredits = generatedImages.length * IMAGE_GENERATION_CREDITS;
+      const totalCredits = settlement.chargedAmount + imageCredits;
+      finalPatch.usage = usageSum
+        ? { ...usageSum, credits: totalCredits }
+        : imageCredits > 0
+          ? { promptTokens: 0, completionTokens: 0, totalTokens: 0, credits: imageCredits }
+          : null;
+    }
+
+    finalized = true;
     await patchJobOwned(
       jobId,
       workerId,
-      { ...patch, generated_images: generatedImages, image_gen: null, payload: null, checkpoint: null },
+      { ...finalPatch, generated_images: generatedImages, image_gen: null, payload: null, checkpoint: null },
       true
     );
   };
@@ -980,7 +1039,17 @@ export async function runChatJob(params: {
               ok: false,
               error: 'Not enough time left to generate an image in this request.',
             });
+          } else if (!billingOwnerKey) {
+            toolResult = JSON.stringify({
+              ok: false,
+              error: "Credit billing context is missing. Please retry the request.",
+            });
           } else {
+            const operationId = `job:${jobId}:${crypto
+              .createHash("sha256")
+              .update(tc.id)
+              .digest("hex")
+              .slice(0, 32)}`;
             const made = await executeImageTool({
               origin,
               prompt,
@@ -989,6 +1058,8 @@ export async function runChatJob(params: {
               refs,
               signal: ctrl.signal,
               timeoutMs: Math.min(IMAGE_CALL_MAX_MS, timeLeft - 15_000),
+              billingOwnerKey,
+              operationId,
             });
             if (made.ok) {
               generatedImages.push(made.item);
@@ -1003,6 +1074,18 @@ export async function runChatJob(params: {
                 mode: made.item.mode,
                 note: 'The generated image is already displayed inline directly below your reply. Do not repeat raw URLs, image paths, or markdown image tags. Write one short, natural sentence introducing the image in the user language.',
               });
+            } else if (made.creditRequired) {
+              imageGen = null;
+              statusNote = null;
+              dirty = true;
+              await finalize({
+                ...finalFields(),
+                status: "error",
+                error: "Not enough credits to generate this image.",
+                error_code: "CREDITS_INSUFFICIENT",
+                tool_calls: null,
+              });
+              return;
             } else {
               toolResult = JSON.stringify({ ok: false, error: made.error });
             }

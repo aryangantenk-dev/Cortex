@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
-import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import AuthProvider from "@/components/AuthProvider";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import {
@@ -13,18 +12,8 @@ import {
 import "./globals.css";
 import "./perf.css";
 
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-ibm-plex-sans",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
-  display: "swap",
-});
+const ibmPlexSans = { variable: "--font-ibm-plex-sans" };
+const jetbrainsMono = { variable: "--font-jetbrains-mono" };
 
 const FAVICON_DATA_URI =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A0A0B'/%3E%3Cpolygon points='16,5 25.5,10.5 25.5,21.5 16,27 6.5,21.5 6.5,10.5' fill='none' stroke='%23E4E4E7' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M16 5 L16 27 M6.5 10.5 L25.5 21.5 M25.5 10.5 L6.5 21.5' stroke='%23A1A1AA' stroke-width='1.1'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23F4F4F5'/%3E%3C/svg%3E";

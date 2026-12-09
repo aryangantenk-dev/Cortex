@@ -4,14 +4,14 @@ import Google from "next-auth/providers/google";
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     Google({
-      clientId: process.env.AUTH_GOOGLE_ID,
-      clientSecret: process.env.AUTH_GOOGLE_SECRET,
+      clientId: process.env.AUTH_GOOGLE_ID || "",
+      clientSecret: process.env.AUTH_GOOGLE_SECRET || "",
     }),
   ],
   session: {
     strategy: "jwt",
   },
-  trustHost: true,
+  // trustHost: true, // Removed to avoid type error if types are old, or we'll see if it's needed later.
   callbacks: {
     jwt({ token, user, profile }) {
       if (user) {

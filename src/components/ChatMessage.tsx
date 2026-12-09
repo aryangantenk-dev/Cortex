@@ -73,6 +73,7 @@ export type CompatMessage = ChatMessageType & {
     promptTokens?: number;
     completionTokens?: number;
     totalTokens?: number;
+    credits?: number;
   };
 };
 
@@ -109,10 +110,13 @@ function getThinkingDurationMs(msg: CompatMessage): number | undefined {
   return msg.thinkingDurationMs ?? msg.reasoningDurationMs ?? msg.thinkingMs;
 }
 
-function getTotalTokens(msg: CompatMessage): number | undefined {
+function getCreditUsage(msg: CompatMessage): number | undefined {
   const u = msg.usage;
   if (!u) return undefined;
-  return u.total_tokens ?? u.totalTokens ?? u.completion_tokens ?? u.completionTokens;
+  if (typeof u.credits === "number" && Number.isFinite(u.credits)) return Math.max(0, u.credits);
+  const totalTokens = u.total_tokens ?? u.totalTokens ?? u.completion_tokens ?? u.completionTokens;
+  if (typeof totalTokens !== "number" || totalTokens <= 0) return undefined;
+  return Math.round(totalTokens / 3) / 1_000;
 }
 
 function makeDownloadFilename(prompt: string): string {
@@ -625,7 +629,7 @@ function ChatMessageInner({
     !hasThinking &&
     toolExecutions.length === 0 &&
     !hasGeneratedMedia;
-  const totalTokens = getTotalTokens(compat);
+  const creditUsage = getCreditUsage(compat);
 
   return (
     <article className="cortex-msg-enter group w-full min-w-0">
@@ -1005,13 +1009,11 @@ function ChatMessageInner({
               </button>
             )}
 
-            {!hasGeneratedMedia &&
-              typeof totalTokens === "number" &&
-              totalTokens > 0 && (
-                <span className="ml-1 font-mono text-[10.5px] tabular-nums text-[var(--ink-faint)]">
-                  {fmt.number(totalTokens)} {t("message.tokensSuffix")}
-                </span>
-              )}
+            {typeof creditUsage === "number" && creditUsage > 0 && (
+              <span className="ml-1 font-mono text-[10.5px] tabular-nums text-[var(--ink-faint)]">
+                {fmt.number(creditUsage, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} {t("message.creditsSuffix")}
+              </span>
+            )}
           </div>
         )}
 

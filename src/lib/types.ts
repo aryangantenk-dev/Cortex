@@ -75,6 +75,7 @@ export interface TokenUsage {
   completionTokens: number;
   totalTokens: number;
   reasoningTokens?: number;
+  credits?: number;
 }
 
 export interface ChatMessage {
@@ -141,19 +142,19 @@ export interface AppSettings {
   temperature: number;
 }
 
-export const DEFAULT_MODEL = "moonshotai/kimi-k3.1-pro";
+export const DEFAULT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b";
 
 export const CURATED_MODELS: ModelOption[] = [
   {
-    id: "moonshotai/kimi-k3.1-pro",
-    label: "Kimi K3.1 Pro",
+    id: "nvidia/nemotron-3-ultra-550b-a55b",
+    label: "Nemotron 3 Ultra 550B",
     tag: "Flagship · Reasoning",
     contextWindow: "1M",
     supportsReasoning: true,
   },
   {
-    id: "nvidia/nemotron-3-ultra-550b-a55b",
-    label: "Nemotron 3 Ultra 550B",
+    id: "moonshotai/kimi-k3.1-pro",
+    label: "Kimi K3.1 Pro",
     tag: "Flagship · Reasoning",
     contextWindow: "1M",
     supportsReasoning: true,

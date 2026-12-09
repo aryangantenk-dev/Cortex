@@ -21,7 +21,7 @@ export interface CatalogModel {
 }
 
 export const CORTEX_MAX_MODEL_ID = "cortex/max";
-export const DEFAULT_CORTEX_MODEL = CORTEX_MAX_MODEL_ID;
+export const DEFAULT_CORTEX_MODEL = "nvidia/nemotron-3-ultra-550b-a55b";
 export const PREFERRED_VISION_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 
 export const VISION_FALLBACK_CHAIN: readonly string[] = [
@@ -249,6 +249,19 @@ export const OPENROUTER_MODELS: CatalogModel[] = [
 
 export const DIRECT_CURATED_MODELS: CatalogModel[] = [
   {
+    id: "nvidia/nemotron-3-ultra-550b-a55b",
+    label: "Nemotron 3 Ultra 550B",
+    shortLabel: "Nemotron 3 Ultra 550B",
+    tag: "Flagship · Reasoning",
+    description: "Cortex's flagship reasoning model, with a 1M context window",
+    contextWindow: "1M",
+    supportsReasoning: true,
+    supportsVision: false,
+    provider: "direct",
+    category: "reasoning",
+    recommended: true,
+  },
+  {
     id: "moonshotai/kimi-k3.1-pro",
     label: "Kimi K3.1 Pro",
     shortLabel: "Kimi K3.1 Pro",
@@ -257,18 +270,6 @@ export const DIRECT_CURATED_MODELS: CatalogModel[] = [
     contextWindow: "1M",
     supportsReasoning: true,
     supportsVision: true,
-    provider: "direct",
-    category: "reasoning",
-  },
-  {
-    id: "nvidia/nemotron-3-ultra-550b-a55b",
-    label: "Nemotron 3 Ultra 550B (Direct)",
-    shortLabel: "Nemotron 3 Ultra Direct",
-    tag: "Flagship · Reasoning",
-    description: "Flagship deep reasoning model, 1M context",
-    contextWindow: "1M",
-    supportsReasoning: true,
-    supportsVision: false,
     provider: "direct",
     category: "reasoning",
   },
