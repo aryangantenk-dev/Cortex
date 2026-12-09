@@ -72,6 +72,46 @@
   animation: cortexThinkingBreathe 1.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* White orbiting ball shown under the reply while the AI is thinking */
+@keyframes cortexSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cortex-orbit-spinner {
+  position: relative;
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  animation: cortexSpin 0.9s linear infinite;
+}
+
+.cortex-orbit-spinner::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+}
+
+/* Light theme: dark ball so the orbit stays visible on white */
+:root:not(.dark) .cortex-orbit-spinner {
+  border-color: rgba(24, 24, 27, 0.2);
+}
+
+:root:not(.dark) .cortex-orbit-spinner::before {
+  background: #18181b;
+  box-shadow: 0 0 6px rgba(24, 24, 27, 0.55);
+}
+
 @keyframes cortexMsgEnter {
   from {
     opacity: 0;
@@ -91,7 +131,8 @@
 @media (prefers-reduced-motion: reduce) {
   .cortex-msg-enter,
   .cortex-typing-dot,
-  .cortex-thinking-dot {
+  .cortex-thinking-dot,
+  .cortex-orbit-spinner {
     animation: none !important;
   }
 }

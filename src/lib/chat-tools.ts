@@ -77,7 +77,7 @@ export const RUN_TERMINAL_COMMAND_TOOL_DEF: FunctionToolDef = {
   function: {
     name: "run_terminal_command",
     description:
-      "Run a shell command in the in-browser Node.js sandbox (WebContainer) and return its combined output and exit code. Use it to run code, check versions (e.g. `node -v`), install dependencies, test builds, or execute anything the user asks for. Commands are non-interactive and time out after 90 seconds.",
+      "Run a shell command in the in-browser Node.js sandbox (WebContainer) and return its combined output and exit code. Use it to run code, check versions (e.g. `node -v`), install dependencies, test builds, or execute anything the user asks for. Commands are non-interactive and time out after 90 seconds. If the result has `waitingForInput: true`, the command is still running and paused at an interactive menu/prompt — answer it with `send_terminal_input`.",
     parameters: {
       type: "object",
       properties: {
@@ -88,6 +88,31 @@ export const RUN_TERMINAL_COMMAND_TOOL_DEF: FunctionToolDef = {
         },
       },
       required: ["command"],
+      additionalProperties: false,
+    },
+  },
+};
+
+/** Answers interactive prompts/menus of a command running in the terminal session. */
+export const SEND_TERMINAL_INPUT_TOOL_DEF: FunctionToolDef = {
+  type: "function",
+  function: {
+    name: "send_terminal_input",
+    description:
+      "Send input to the terminal command that is currently running and waiting (interactive menus, confirmations, prompts), or keep waiting for its output. Writes to the running process's stdin and returns the new output with `waitingForInput` status. For arrow-key menus use escapes: down = \\u001b[B, up = \\u001b[A, Enter = \\n — e.g. text \"\\u001b[B\\u001b[B\\n\" moves down twice and confirms; for a y/n prompt send \"y\\n\"; for text prompts send the text ending with \\n. Call with empty text to simply wait for more output. Set kill:true to stop the command.",
+    parameters: {
+      type: "object",
+      properties: {
+        text: {
+          type: "string",
+          description:
+            "Keys/text to write to the command's stdin. Omit or leave empty to wait for more output. Include a trailing \\n to confirm a selection.",
+        },
+        kill: {
+          type: "boolean",
+          description: "Stop the running command instead of sending input.",
+        },
+      },
       additionalProperties: false,
     },
   },
@@ -130,9 +155,10 @@ export function buildWebToolsSystemHint(): string {
 
 export function buildSandboxToolsSystemHint(): string {
   return [
-    "In-browser sandbox tools (`run_terminal_command`, `write_file`):",
+    "In-browser sandbox tools (`run_terminal_command`, `write_file`, `send_terminal_input`):",
     "- `run_terminal_command` executes shell commands in a real Node.js sandbox running inside the user's browser; `write_file` creates or overwrites files in that same sandbox.",
-    "- Use them to run the code or commands the user asks for, verify versions/builds/tests, install dependencies, and assemble project files. Prefer a few short, focused commands over long chains (non-interactive, 90s timeout).",
+    "- Use them to run the code or commands the user asks for, verify versions/builds/tests, install dependencies, and assemble project files. Prefer a few short, focused commands over long chains (90s timeout).",
+    "- Interactive commands: when a result has `waitingForInput: true`, the command paused at a menu/prompt (e.g. create-vite asking about a non-empty directory). Read the output, then call `send_terminal_input` with the right keys — arrow-key menus need escapes like \"\\u001b[B\\n\" (down + Enter), confirmations need \"y\\n\" or \"\\n\"; use empty text to keep waiting, or kill:true to stop. Never re-run the command just to answer a prompt.",
     "- After running something, briefly report the exit code and the relevant output. If a command fails, diagnose the error and retry with a fix.",
   ].join("\n");
 }

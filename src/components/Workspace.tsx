@@ -31,6 +31,7 @@ import {
 import {
   FETCH_WEBSITE_TOOL_DEF,
   RUN_TERMINAL_COMMAND_TOOL_DEF,
+  SEND_TERMINAL_INPUT_TOOL_DEF,
   WEB_SEARCH_TOOL_DEF,
   WRITE_FILE_TOOL_DEF,
   buildSandboxToolsSystemHint,
@@ -90,7 +91,9 @@ const STORAGE_DRAFT_KEY = "kimi_editorial_draft_v1";
 const STORAGE_TTS_SPEED_KEY = "kimi_editorial_tts_speed_v1";
 
 const GUEST_SCOPE = "__guest__";
-const MAX_TOOL_ROUNDS = 5;
+// Interactive terminal flows (run + several send_terminal_input rounds) need
+// more headroom than a single run/answer cycle.
+const MAX_TOOL_ROUNDS = 8;
 const DEFAULT_MODEL = CURATED_MODELS[0]?.id || "nvidia/nemotron-3-ultra-550b-a55b";
 const PREVIOUS_DEFAULT_MODEL_IDS = new Set(["moonshotai/kimi-k3.1-pro", "cortex/max"]);
 const DEFAULT_MAX_TOKENS = 16384;
@@ -103,7 +106,7 @@ function dropLegacyMediaKeys<T extends object>(msg: T): T {
   return copy as unknown as T;
 }
 const CORE_TEXT_SYSTEM_PROMPT =
-  "You are Cortex, a helpful AI assistant. By default, ALWAYS respond directly with clear, natural text in the user's language. Use your tools proactively: search the web and read pages for anything current or factual, and run commands or write files in the in-browser sandbox when the user asks to execute or build something. Only generate an image when the user explicitly commands or asks to create, draw, or edit one - never invent or describe a fake image for greetings, casual chat, or text questions. If asked about your capabilities, note that you can chat in text, search the web, run commands and code in an in-browser sandbox, and create/edit images (1K-4K) when requested. You cannot generate or edit videos; if asked, say so briefly and offer an image instead.";
+  "You are Cortex, a helpful AI assistant. By default, ALWAYS respond directly with clear, natural text in the user's language. Use your tools proactively: search the web and read pages for anything current or factual, and run commands or write files in the in-browser sandbox when the user asks to execute or build something. Only generate an image when the user explicitly commands or asks to create, draw, or edit one - never invent or describe a fake image for greetings, casual chat, or text questions. If asked about your capabilities, note that you can chat in text, search the web, run commands and code in an in-browser sandbox, and create/edit images (1K-4K) when requested. You cannot generate or edit videos; if asked, say so briefly and offer an image instead. When the user asks to SEE code (e.g. show the HTML/CSS/JS), put the actual code in your reply inside a fenced code block right away - never announce code and then send nothing; only use write_file when they ask to save, run, or preview it.";
 const TRIVIAL_GREETING_RE =
   /^(?:hi+|he+y+|hello+|yo+|sup|hola|halo+|hai+|pagi|siang|sore|malam|selamat\s+(?:pagi|siang|sore|malam)|good\s+(?:morning|afternoon|evening|night)|p+|tes|test|testing|ping|ok(?:ay|e)?|sip|siap|thanks?|thank\s+you|thx|ty|makasih|terima\s+kasih|mantap|keren|nice|cool|bye|dadah)(?:\s+(?:cortex|ai|bro|kak|min|there))?[!?.,~\s]*$/i;
 const TTS_SPEEDS = [0.85, 1, 1.25, 1.5] as const;
@@ -1496,7 +1499,7 @@ export function Workspace() {
           continue;
         }
 
-        const execEntry = {
+        let execEntry = {
           id: createId("tool"),
           name: toolName,
           status: "running",
@@ -1504,7 +1507,19 @@ export function Workspace() {
         } as ToolExecution;
         beforeTextPending = "";
 
-        if (toolName === "run_terminal_command") {
+        if (toolName === "send_terminal_input") {
+          // Reuse the live terminal card so input/output append to the same run.
+          const terminalEntry = [...allToolExecutions]
+            .reverse()
+            .find((e) => e.status === "running" && e.command);
+          if (terminalEntry) {
+            if (!terminalEntry.beforeText && execEntry.beforeText) {
+              terminalEntry.beforeText = execEntry.beforeText;
+            }
+            execEntry = terminalEntry;
+          }
+          setStreamingStatusNote("Sending input to terminal…");
+        } else if (toolName === "run_terminal_command") {
           execEntry.command = String(args.command ?? "").trim();
           setStreamingStatusNote("Running command in sandbox…");
         } else if (toolName === "write_file") {
@@ -1518,7 +1533,9 @@ export function Workspace() {
           setStreamingStatusNote("Reading webpage…");
         }
 
-        allToolExecutions.push(execEntry);
+        if (!allToolExecutions.includes(execEntry)) {
+          allToolExecutions.push(execEntry);
+        }
         sync();
 
         let toolResultForModel = "";
@@ -1559,23 +1576,86 @@ export function Workspace() {
                   });
                 }
               },
-              { signal, timeoutMs: 90_000 }
+              { signal, timeoutMs: 90_000, idleTimeoutMs: 3_000 }
             );
             if (termRaf !== null) window.cancelAnimationFrame(termRaf);
-            Object.assign(execEntry, {
-              status: res.exitCode === 0 ? "success" : "error",
-              exitCode: res.exitCode,
-              output: res.output,
-              durationMs: res.durationMs || Date.now() - startedAt,
+            if (res.waitingForInput) {
+              // The process is alive and paused at a prompt — keep the card
+              // "running" and tell the model to answer via send_terminal_input.
+              execEntry.output = res.output;
+              toolResultForModel = JSON.stringify({
+                running: true,
+                waitingForInput: true,
+                output: res.output.slice(-12_000),
+                note: "The command is still running and waiting for input. Read the output for the menu/prompt, then call send_terminal_input with the keys to press — arrow-key menus: \"\\u001b[B\" = down, \"\\u001b[A\" = up, \"\\n\" = Enter (e.g. \"\\u001b[B\\n\"); y/n prompts: \"y\\n\" or \"n\\n\"; plain Enter: \"\\n\"; empty text waits for more output; kill:true stops the command. Do NOT call run_terminal_command again while it is running.",
+              });
+              toolSummaryLog.push(`$ ${cmd} (waiting for input)`);
+            } else {
+              Object.assign(execEntry, {
+                status: res.exitCode === 0 ? "success" : "error",
+                exitCode: res.exitCode,
+                output: res.output,
+                durationMs: res.durationMs || Date.now() - startedAt,
+              });
+              toolResultForModel = JSON.stringify({
+                exitCode: res.exitCode,
+                output: res.output.slice(-12_000),
+                timedOut: res.timedOut,
+              });
+              toolSummaryLog.push(
+                `$ ${cmd} (exit ${res.exitCode}):\n${res.output.slice(-1500)}`
+              );
+            }
+          } else if (toolName === "send_terminal_input") {
+            const text = typeof args.text === "string" ? args.text : "";
+            const kill = Boolean(args.kill);
+            let liveBuf = "";
+            let termRaf: number | null = null;
+            const res = await sandbox.sendInput({
+              text,
+              kill,
+              timeoutMs: 90_000,
+              idleTimeoutMs: 3_000,
+              signal,
+              onChunk: (chunk) => {
+                liveBuf = applyCarriageReturns(liveBuf + chunk);
+                execEntry.output = liveBuf;
+                if (termRaf === null) {
+                  termRaf = window.requestAnimationFrame(() => {
+                    termRaf = null;
+                    sync();
+                  });
+                }
+              },
             });
-            toolResultForModel = JSON.stringify({
-              exitCode: res.exitCode,
-              output: res.output.slice(-12_000),
-              timedOut: res.timedOut,
-            });
-            toolSummaryLog.push(
-              `$ ${cmd} (exit ${res.exitCode}):\n${res.output.slice(-1500)}`
-            );
+            if (termRaf !== null) window.cancelAnimationFrame(termRaf);
+            if (res.waitingForInput) {
+              execEntry.output = res.output;
+              toolResultForModel = JSON.stringify({
+                running: true,
+                waitingForInput: true,
+                output: res.output.slice(-12_000),
+                note: "The command is still running and waiting for input. Read the output for the menu/prompt, then call send_terminal_input with the keys to press — arrow-key menus: \"\\u001b[B\" = down, \"\\u001b[A\" = up, \"\\n\" = Enter (e.g. \"\\u001b[B\\n\"); y/n prompts: \"y\\n\" or \"n\\n\"; plain Enter: \"\\n\"; empty text waits for more output; kill:true stops the command. Do NOT call run_terminal_command again while it is running.",
+              });
+              toolSummaryLog.push(
+                `$ ${execEntry.command ?? "terminal"} (waiting for input)`
+              );
+            } else {
+              Object.assign(execEntry, {
+                status: res.exitCode === 0 ? "success" : "error",
+                exitCode: res.exitCode,
+                output: res.output,
+                durationMs: res.durationMs || Date.now() - startedAt,
+              });
+              toolResultForModel = JSON.stringify({
+                exitCode: res.exitCode,
+                output: res.output.slice(-12_000),
+                timedOut: res.timedOut,
+              });
+              toolSummaryLog.push(
+                `$ ${execEntry.command ?? "terminal"} (exit ${res.exitCode}):\n${res.output.slice(-1500)}`
+              );
+            }
           } else if (toolName === "web_search") {
             const query = String(args.query ?? args.q ?? "").trim();
             const maxResults = typeof args.maxResults === "number" ? args.maxResults : 6;
@@ -2354,6 +2434,7 @@ export function Workspace() {
             if (attachSandboxTools) {
               activeToolDefs.push(
                 RUN_TERMINAL_COMMAND_TOOL_DEF,
+                SEND_TERMINAL_INPUT_TOOL_DEF,
                 WRITE_FILE_TOOL_DEF
               );
               activeToolHints.push(buildSandboxToolsSystemHint());

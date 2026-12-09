@@ -5,9 +5,11 @@ import {
   bootWebContainer,
   getWebContainerSnapshot,
   runWorkspaceCommand,
+  sendTerminalInput,
   subscribeWebContainer,
   writeWorkspaceFile,
   type CommandResult,
+  type SendTerminalInputOptions,
   type WebContainerSnapshot,
   type WriteFileResult,
 } from "@/lib/webcontainer";
@@ -40,8 +42,19 @@ export function useWebContainer() {
     (
       command: string,
       onChunk?: (chunk: string) => void,
-      options?: { signal?: AbortSignal; timeoutMs?: number; cwd?: string }
+      options?: {
+        signal?: AbortSignal;
+        timeoutMs?: number;
+        cwd?: string;
+        idleTimeoutMs?: number;
+      }
     ): Promise<CommandResult> => runWorkspaceCommand(command, onChunk, options),
+    []
+  );
+
+  const sendInput = useCallback(
+    (options?: SendTerminalInputOptions): Promise<CommandResult> =>
+      sendTerminalInput(options ?? {}),
     []
   );
 
@@ -53,5 +66,6 @@ export function useWebContainer() {
     boot,
     writeFile,
     runCommand,
+    sendInput,
   };
 }

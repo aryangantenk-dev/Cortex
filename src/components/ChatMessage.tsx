@@ -44,6 +44,56 @@ import { WebToolCard } from "@/components/WebToolCard";
 
 const MemoMarkdownRenderer = memo(MarkdownRenderer);
 
+/**
+ * Progressive text reveal for streaming. While `active`, the rendered string
+ * catches up to `target` each animation frame with an exponential curve, so
+ * typing reads smoothly even when the network delivers content in lumpy
+ * chunks. When inactive (or the target resets/shrinks) it snaps to full text.
+ */
+function useSmoothReveal(target: string, active: boolean): string {
+  const [shown, setShown] = useState(target);
+  const shownRef = useRef(target);
+  const targetRef = useRef(target);
+  const activeRef = useRef(active);
+  const rafRef = useRef<number | null>(null);
+
+  targetRef.current = target;
+  activeRef.current = active;
+
+  useEffect(() => {
+    const tick = () => {
+      rafRef.current = null;
+      const tgt = targetRef.current;
+      const cur = shownRef.current;
+      if (!activeRef.current || tgt.length < cur.length) {
+        if (cur !== tgt) {
+          shownRef.current = tgt;
+          setShown(tgt);
+        }
+        return;
+      }
+      if (cur.length < tgt.length) {
+        const gap = tgt.length - cur.length;
+        const next = tgt.slice(0, cur.length + Math.max(2, Math.ceil(gap * 0.16)));
+        shownRef.current = next;
+        setShown(next);
+        rafRef.current = requestAnimationFrame(tick);
+      }
+      // Caught up: stop until the effect re-runs on the next target/active change.
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [target, active]);
+
+  return shown;
+}
+
 type ExtendedAttachment = Attachment & {
   dataUrl?: string;
   url?: string;
@@ -415,6 +465,18 @@ function ChatMessageInner({
     };
   }, [menuOpen]);
 
+  // Smooth reveal must be wired before the user-role early return so the hook
+  // order stays identical for every message.
+  const streamingRevealActive = Boolean(
+    isStreaming &&
+      !compat.isGeneratingImage &&
+      !(message.toolExecutions ?? []).some((t) => t.status === "running")
+  );
+  const revealedContent = useSmoothReveal(
+    message.content || "",
+    streamingRevealActive
+  );
+
   const handleCopy = async () => {
     try {
       if (message.content) {
@@ -629,6 +691,11 @@ function ChatMessageInner({
     !hasThinking &&
     toolExecutions.length === 0 &&
     !hasGeneratedMedia;
+  const showThinkingSpinner =
+    isStreaming &&
+    !showImageGeneratingCard &&
+    !hasRunningTool &&
+    (isActivelyThinking || showTypingPlaceholder);
   const creditUsage = getCreditUsage(compat);
 
   return (
@@ -639,19 +706,6 @@ function ChatMessageInner({
           isThinking={isActivelyThinking}
           durationMs={getThinkingDurationMs(compat)}
         />
-      )}
-
-      {showTypingPlaceholder && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="cortex-typing-dots inline-flex items-center gap-1.5 py-2 text-[13px] text-[var(--ink-muted)]"
-        >
-          <span className="sr-only">{t("thinking.thinking")}</span>
-          <span aria-hidden="true" className="cortex-typing-dot h-1.5 w-1.5 rounded-full bg-zinc-400" />
-          <span aria-hidden="true" className="cortex-typing-dot h-1.5 w-1.5 rounded-full bg-zinc-500" />
-          <span aria-hidden="true" className="cortex-typing-dot h-1.5 w-1.5 rounded-full bg-zinc-600" />
-        </div>
       )}
 
       {toolExecutions.length > 0 && (
@@ -682,11 +736,23 @@ function ChatMessageInner({
       {message.content && (
         <div className={toolExecutions.length > 0 ? "mt-3" : ""}>
           <MemoMarkdownRenderer
-            content={message.content}
+            content={revealedContent}
             isStreaming={isStreaming && !hasRunningTool && !showImageGeneratingCard}
             onOpenArtifact={onOpenArtifact}
             onNotify={onNotify}
           />
+        </div>
+      )}
+
+      {/* White orbiting ball while the AI is thinking / about to answer */}
+      {showThinkingSpinner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-2 flex items-center"
+        >
+          <span className="cortex-orbit-spinner" aria-hidden="true" />
+          <span className="sr-only">{t("thinking.thinking")}</span>
         </div>
       )}
 

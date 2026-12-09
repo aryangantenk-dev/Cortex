@@ -1,6 +1,6 @@
 "use client";
 
-import type { WebContainer } from "@webcontainer/api";
+import type { WebContainer, WebContainerProcess } from "@webcontainer/api";
 import type { SandboxStatus } from "@/lib/types";
 
 export interface WebContainerSnapshot {
@@ -17,6 +17,12 @@ export interface RunCommandOptions {
   signal?: AbortSignal;
   env?: Record<string, string>;
   cwd?: string;
+  /**
+   * When > 0, the command resolves early with `waitingForInput: true` once the
+   * process has been silent for this long while still running, leaving the
+   * process alive in a terminal session that accepts `sendTerminalInput`.
+   */
+  idleTimeoutMs?: number;
 }
 
 export type CommandOptions = RunCommandOptions;
@@ -24,11 +30,26 @@ export type CommandRunOptions = RunCommandOptions;
 
 export interface CommandResult {
   output: string;
-  exitCode: number;
+  /** Exit code of the process, or `null` while it is still running (waitingForInput). */
+  exitCode: number | null;
   timedOut: boolean;
   aborted: boolean;
   truncated: boolean;
   durationMs: number;
+  /** True when the process is still alive and waiting for terminal input. */
+  waitingForInput?: boolean;
+}
+
+export interface SendTerminalInputOptions {
+  /** Text/keys to write to the running process's stdin (e.g. `"\n"`, arrow-key escapes). */
+  text?: string;
+  /** Stop the running command instead of sending input. */
+  kill?: boolean;
+  onOutput?: (output: string) => void;
+  onChunk?: (chunk: string) => void;
+  timeoutMs?: number;
+  idleTimeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 export type RunCommandResult = CommandResult;
@@ -69,6 +90,31 @@ interface WebContainerGlobalState {
   bootPromise: Promise<WebContainer> | null;
   snapshot: WebContainerSnapshot;
   listeners: Set<() => void>;
+  terminalSession: TerminalSession | null;
+}
+
+/**
+ * A command that outlived its `runWorkspaceCommand` call because it went idle
+ * waiting for interactive input (menus, prompts). The process keeps running;
+ * subsequent `sendTerminalInput` calls write to its stdin and wait for output.
+ */
+interface TerminalSession {
+  proc: WebContainerProcess;
+  command: string;
+  rawBuffer: string;
+  lastEmitted: string;
+  lastChunkAt: number;
+  startedAt: number;
+  deadlineAt: number;
+  timeoutMs: number;
+  exited: boolean;
+  exitCode: number | null;
+  truncated: boolean;
+  exitPromise: Promise<void>;
+  streamDone: Promise<void>;
+  onChunk: ((chunk: string) => void) | null;
+  onOutput: ((output: string) => void) | null;
+  throttleTimer: ReturnType<typeof setTimeout> | null;
 }
 
 const OSC_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
@@ -409,6 +455,7 @@ function getGlobalState(): WebContainerGlobalState {
         error: null,
       },
       listeners: new Set(),
+      terminalSession: null,
     };
   }
   return g[GLOBAL_KEY];
@@ -519,6 +566,200 @@ export async function readWorkspaceFile(filePath: string): Promise<string> {
 
 export const readSandboxFile = readWorkspaceFile;
 
+function getLiveTerminalSession(): TerminalSession | null {
+  const state = getGlobalState();
+  const session = state.terminalSession;
+  return session && !session.exited ? session : null;
+}
+
+function releaseTerminalSession(session: TerminalSession): void {
+  const state = getGlobalState();
+  if (state.terminalSession === session) {
+    state.terminalSession = null;
+  }
+  if (session.throttleTimer !== null) {
+    clearTimeout(session.throttleTimer);
+    session.throttleTimer = null;
+  }
+  session.onChunk = null;
+  session.onOutput = null;
+}
+
+function emitSessionIfChanged(session: TerminalSession): void {
+  if (!session.onChunk && !session.onOutput) return;
+  const formatted = applyCarriageReturns(session.rawBuffer);
+  if (formatted === session.lastEmitted) return;
+  emitSession(session, formatted);
+}
+
+function emitSession(session: TerminalSession, formatted: string): void {
+  session.onOutput?.(formatted);
+  if (session.onChunk) {
+    // Prefix with CSI 2J when we have previously emitted so both append-based
+    // (prev + chunk) and replace-based (chunk) consumers converge to `formatted`
+    // after `applyCarriageReturns`.
+    const payload = session.lastEmitted.length > 0 ? `\x1b[2J${formatted}` : formatted;
+    session.onChunk(payload);
+  }
+  session.lastEmitted = formatted;
+}
+
+function scheduleSessionEmit(session: TerminalSession): void {
+  if (session.throttleTimer !== null) return;
+  session.throttleTimer = setTimeout(() => {
+    session.throttleTimer = null;
+    emitSessionIfChanged(session);
+  }, STREAM_THROTTLE_MS);
+}
+
+function killSessionProcess(session: TerminalSession): void {
+  try {
+    session.proc.kill();
+  } catch {
+    // Ignore kill errors if the process already exited
+  }
+}
+
+type SessionSettle = "exited" | "idle" | "timeout" | "aborted";
+
+/**
+ * Resolves when the session's process exits, its inactivity window elapses
+ * (`idleTimeoutMs`), the shared deadline passes, or the caller aborts.
+ */
+function waitForSession(
+  session: TerminalSession,
+  opts: { idleTimeoutMs?: number; signal?: AbortSignal }
+): Promise<SessionSettle> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let poll: ReturnType<typeof setInterval> | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const finish = (result: SessionSettle) => {
+      if (settled) return;
+      settled = true;
+      if (poll !== null) clearInterval(poll);
+      if (timer !== null) clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", onAbort);
+      resolve(result);
+    };
+
+    const onAbort = () => finish("aborted");
+
+    const check = () => {
+      if (session.exited) {
+        finish("exited");
+        return;
+      }
+      const now = Date.now();
+      if (now >= session.deadlineAt) {
+        finish("timeout");
+        return;
+      }
+      if (
+        typeof opts.idleTimeoutMs === "number" &&
+        opts.idleTimeoutMs > 0 &&
+        now - session.lastChunkAt >= opts.idleTimeoutMs
+      ) {
+        finish("idle");
+      }
+    };
+
+    check();
+    if (settled) return;
+
+    poll = setInterval(check, 250);
+    const remaining = Math.max(0, session.deadlineAt - Date.now());
+    timer = setTimeout(() => finish("timeout"), remaining + 50);
+
+    if (opts.signal) {
+      if (opts.signal.aborted) {
+        finish("aborted");
+      } else {
+        opts.signal.addEventListener("abort", onAbort, { once: true });
+      }
+    }
+  });
+}
+
+async function finalizeSessionCall(
+  session: TerminalSession,
+  settle: SessionSettle,
+  callStartedAt: number
+): Promise<CommandResult> {
+  const durationMs = () => Date.now() - callStartedAt;
+
+  if (settle === "idle") {
+    // Keep the process alive for sendTerminalInput; detach this call's listeners.
+    const output = applyCarriageReturns(session.rawBuffer);
+    const truncated =
+      session.truncated || output.startsWith("… (earlier output truncated)");
+    session.onChunk = null;
+    session.onOutput = null;
+    return {
+      output,
+      exitCode: null,
+      timedOut: false,
+      aborted: false,
+      truncated,
+      durationMs: durationMs(),
+      waitingForInput: true,
+    };
+  }
+
+  if (settle === "timeout" || settle === "aborted") {
+    killSessionProcess(session);
+    await session.exitPromise.catch(() => undefined);
+    await session.streamDone.catch(() => undefined);
+    let output = applyCarriageReturns(session.rawBuffer);
+    if (output.startsWith("… (earlier output truncated)")) {
+      session.truncated = true;
+    }
+    const timedOut = settle === "timeout";
+    const suffix = timedOut
+      ? `[Command timed out after ${Math.round(session.timeoutMs / 1000)}s]`
+      : "[Command stopped]";
+    output = output ? `${output}\n\n${suffix}` : suffix;
+    emitSession(session, output);
+    releaseTerminalSession(session);
+    return {
+      output,
+      exitCode: timedOut ? 124 : 130,
+      timedOut,
+      aborted: !timedOut,
+      truncated: session.truncated,
+      durationMs: durationMs(),
+    };
+  }
+
+  // exited
+  await session.streamDone.catch(() => undefined);
+  let output = applyCarriageReturns(session.rawBuffer);
+  if (output.startsWith("… (earlier output truncated)")) {
+    session.truncated = true;
+  }
+  emitSession(session, output);
+  const exitCode = session.exitCode ?? 1;
+  releaseTerminalSession(session);
+  return {
+    output,
+    exitCode,
+    timedOut: false,
+    aborted: false,
+    truncated: session.truncated,
+    durationMs: durationMs(),
+  };
+}
+
+function attachCallListeners(
+  session: TerminalSession,
+  onChunk: ((chunk: string) => void) | undefined,
+  onOutput: ((output: string) => void) | undefined
+): void {
+  session.onChunk = onChunk ?? null;
+  session.onOutput = onOutput ?? null;
+}
+
 /**
  * Execute a shell command inside WebContainer with non-interactive CI defaults,
  * real-time ANSI stripping, `\r` carriage-return overwriting, and spinner cleanup.
@@ -528,6 +769,10 @@ export const readSandboxFile = readWorkspaceFile;
  * both append-style and replace-style UI callers render identical de-duplicated
  * output when rendered through `applyCarriageReturns`. The resolved `output` is
  * always plain normalized text with zero escape sequences.
+ *
+ * With `options.idleTimeoutMs`, an interactive command that goes quiet returns
+ * early with `waitingForInput: true` while the process keeps running; feed it
+ * via `sendTerminalInput`.
  */
 export async function runWorkspaceCommand(
   command: string,
@@ -555,6 +800,14 @@ export async function runWorkspaceCommand(
   }
 
   const container = await bootWebContainer();
+  const state = getGlobalState();
+  const existing = state.terminalSession;
+  if (existing && !existing.exited) {
+    throw new Error(
+      "A command is already running in the terminal. Answer its prompt with send_terminal_input (or stop it with kill:true) before starting another command."
+    );
+  }
+
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const mergedEnv: Record<string, string> = {
     ...DEFAULT_SPAWN_ENV,
@@ -566,81 +819,48 @@ export async function runWorkspaceCommand(
     : { env: mergedEnv };
 
   const proc = await container.spawn("jsh", ["-c", trimmed], spawnOptions);
+  const now = Date.now();
 
-  let rawBuffer = "";
-  let lastEmitted = "";
-  let timedOut = false;
-  let aborted = false;
-  let truncated = false;
-
-  const notifyLive = (formatted: string) => {
-    options.onOutput?.(formatted);
-    if (positionalCallback || options.onChunk) {
-      // Prefix with CSI 2J when we have previously emitted so both append-based
-      // (prev + chunk) and replace-based (chunk) consumers converge to `formatted`
-      // after `applyCarriageReturns`.
-      const payload = lastEmitted.length > 0 ? `\x1b[2J${formatted}` : formatted;
-      positionalCallback?.(payload);
-      options.onChunk?.(payload);
-    }
+  const session: TerminalSession = {
+    proc,
+    command: trimmed,
+    rawBuffer: "",
+    lastEmitted: "",
+    lastChunkAt: now,
+    startedAt: now,
+    deadlineAt: now + timeoutMs,
+    timeoutMs,
+    exited: false,
+    exitCode: null,
+    truncated: false,
+    exitPromise: Promise.resolve(),
+    streamDone: Promise.resolve(),
+    onChunk: null,
+    onOutput: null,
+    throttleTimer: null,
   };
+  state.terminalSession = session;
 
-  const emitCleaned = () => {
-    const formatted = applyCarriageReturns(rawBuffer);
-    if (formatted !== lastEmitted) {
-      notifyLive(formatted);
-      lastEmitted = formatted;
-    }
-  };
-
-  let throttleTimer: ReturnType<typeof setTimeout> | null = null;
-  const scheduleEmit = () => {
-    if (throttleTimer !== null) return;
-    throttleTimer = setTimeout(() => {
-      throttleTimer = null;
-      emitCleaned();
-    }, STREAM_THROTTLE_MS);
-  };
-
-  const handleAbort = () => {
-    aborted = true;
+  session.exitPromise = (async () => {
     try {
-      proc.kill();
+      session.exitCode = await proc.exit;
     } catch {
-      // Ignore kill errors if process already exited
+      session.exitCode = 1;
     }
-  };
+    session.exited = true;
+  })();
 
-  if (options.signal) {
-    if (options.signal.aborted) {
-      handleAbort();
-    } else {
-      options.signal.addEventListener("abort", handleAbort, { once: true });
-    }
-  }
-
-  const timeoutHandle =
-    timeoutMs > 0
-      ? setTimeout(() => {
-          timedOut = true;
-          try {
-            proc.kill();
-          } catch {
-            // Ignore
-          }
-        }, timeoutMs)
-      : null;
-
-  const streamPromise = proc.output
+  session.streamDone = proc.output
     .pipeTo(
       new WritableStream<string>({
         write(chunk) {
-          rawBuffer += chunk;
-          if (rawBuffer.length > 200_000) {
-            truncated = true;
-            rawBuffer = `${applyCarriageReturns(rawBuffer)}\n`;
+          session.rawBuffer += chunk;
+          session.lastChunkAt = Date.now();
+          if (session.rawBuffer.length > 200_000) {
+            session.truncated = true;
+            session.rawBuffer = `${applyCarriageReturns(session.rawBuffer)}\n`;
           }
-          scheduleEmit();
+          scheduleSessionEmit(session);
         },
       })
     )
@@ -648,51 +868,88 @@ export async function runWorkspaceCommand(
       // Stream may cancel cleanly when killed via abort/timeout
     });
 
-  let exitCode = 1;
+  attachCallListeners(session, positionalCallback || options.onChunk, options.onOutput);
+
   try {
-    exitCode = await proc.exit;
-  } catch {
-    exitCode = 1;
-  } finally {
-    if (timeoutHandle !== null) clearTimeout(timeoutHandle);
-    if (throttleTimer !== null) {
-      clearTimeout(throttleTimer);
-      throttleTimer = null;
+    const settle = await waitForSession(session, {
+      idleTimeoutMs: options.idleTimeoutMs,
+      signal: options.signal,
+    });
+    return await finalizeSessionCall(session, settle, startedAt);
+  } catch (err) {
+    // Never leak a live session when the wait itself fails.
+    if (getGlobalState().terminalSession === session && !session.exited) {
+      killSessionProcess(session);
+      await session.exitPromise.catch(() => undefined);
+      releaseTerminalSession(session);
     }
-    if (options.signal) {
-      options.signal.removeEventListener("abort", handleAbort);
+    throw err;
+  }
+}
+
+/**
+ * Write input to the terminal session's stdin (or stop the command) and wait
+ * for the next output idle period or exit. Used to answer interactive prompts
+ * and menus raised by a command started with `runWorkspaceCommand`.
+ */
+export async function sendTerminalInput(
+  options: SendTerminalInputOptions = {}
+): Promise<CommandResult> {
+  if (typeof window === "undefined") {
+    throw new Error("Terminal input can only be sent from the browser.");
+  }
+
+  const callStartedAt = Date.now();
+  const session = getLiveTerminalSession();
+  if (!session) {
+    throw new Error(
+      "No command is currently waiting in the terminal. Run a command first."
+    );
+  }
+
+  attachCallListeners(session, options.onChunk, options.onOutput);
+
+  if (options.kill) {
+    return finalizeSessionCall(session, "aborted", callStartedAt);
+  }
+
+  const text = typeof options.text === "string" ? options.text : "";
+  if (text) {
+    try {
+      const writer = session.proc.input.getWriter();
+      try {
+        await writer.write(text);
+      } finally {
+        writer.releaseLock();
+      }
+    } catch (err) {
+      if (getGlobalState().terminalSession === session && !session.exited) {
+        session.onChunk = null;
+        session.onOutput = null;
+      }
+      throw new Error(
+        err instanceof Error ? err.message : "Failed to send terminal input."
+      );
     }
   }
 
-  await streamPromise;
+  // Fresh inactivity window and deadline for the next wait.
+  session.lastChunkAt = Date.now();
+  session.timeoutMs = options.timeoutMs ?? session.timeoutMs;
+  session.deadlineAt = Date.now() + session.timeoutMs;
 
-  let finalOutput = applyCarriageReturns(rawBuffer);
-  if (finalOutput.startsWith("… (earlier output truncated)")) {
-    truncated = true;
+  try {
+    const settle = await waitForSession(session, {
+      idleTimeoutMs: options.idleTimeoutMs,
+      signal: options.signal,
+    });
+    return await finalizeSessionCall(session, settle, callStartedAt);
+  } catch (err) {
+    session.onChunk = null;
+    session.onOutput = null;
+    throw err;
   }
-  if (timedOut) {
-    finalOutput = finalOutput
-      ? `${finalOutput}\n\n[Command timed out after ${Math.round(timeoutMs / 1000)}s]`
-      : `[Command timed out after ${Math.round(timeoutMs / 1000)}s]`;
-    exitCode = 124;
-  } else if (aborted) {
-    finalOutput = finalOutput ? `${finalOutput}\n\n[Command stopped]` : "[Command stopped]";
-    exitCode = 130;
-  }
-
-  if (finalOutput !== lastEmitted) {
-    notifyLive(finalOutput);
-    lastEmitted = finalOutput;
-  }
-
-  return {
-    output: finalOutput,
-    exitCode,
-    timedOut,
-    aborted,
-    truncated,
-    durationMs: Date.now() - startedAt,
-  };
 }
 
 export const runSandboxCommand = runWorkspaceCommand;
+export const sendSandboxInput = sendTerminalInput;
