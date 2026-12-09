@@ -1,0 +1,270 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   Cortex Monochrome Design System — IBM Plex Sans × JetBrains Mono
+   Matte carbon-black (#0A0A0B), flat graphite (#121214), hairline (#222226)
+   Zero neon glows, zero gradients, zero warm/orange accents, zero serifs.
+   ========================================================================== */
+
+:root {
+  --bg-page: #fafafa;
+  --bg-sidebar: #f4f4f5;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-terminal: #f4f4f5;
+  --bg-bubble: #f4f4f5;
+  --bg-hover: #ececee;
+  --bg-subtle: #ececee;
+
+  --border-hairline: #e4e4e7;
+  --border-strong: #d4d4d8;
+
+  --ink-primary: #09090b;
+  --ink-secondary: #27272a;
+  --ink-muted: #52525b;
+  --ink-faint: #71717a;
+
+  --accent: #09090b;
+  --accent-soft: rgba(9, 9, 11, 0.06);
+  --accent-contrast: #fafafa;
+
+  --shadow-composer: none;
+  --shadow-popover: 0 16px 40px -12px rgba(0, 0, 0, 0.14);
+
+  color-scheme: light;
+}
+
+.dark {
+  --bg-page: #0a0a0b;
+  --bg-sidebar: #0e0e10;
+  --bg-surface: #121214;
+  --bg-elevated: #121214;
+  --bg-terminal: #0d0d0f;
+  --bg-bubble: #1a1a1e;
+  --bg-hover: #1a1a1e;
+  --bg-subtle: #18181b;
+
+  --border-hairline: #222226;
+  --border-strong: #3f3f46;
+
+  --ink-primary: #fafafa;
+  --ink-secondary: #e4e4e7;
+  --ink-muted: #a1a1aa;
+  --ink-faint: #8b8b95;
+
+  --accent: #f4f4f5;
+  --accent-soft: rgba(244, 244, 245, 0.08);
+  --accent-contrast: #09090b;
+
+  --shadow-composer: none;
+  --shadow-popover: 0 20px 48px -12px rgba(0, 0, 0, 0.72);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-ibm-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: var(--font-ibm-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html,
+body {
+  height: 100%;
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+:where(a, button, input, textarea, select, [role="button"], [tabindex]):focus-visible:not(:disabled) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  caret-color: var(--ink-primary);
+}
+
+/* Override any legacy serif helper to enforce pure geometric sans */
+.font-editorial,
+.font-serif {
+  font-family: var(--font-sans) !important;
+}
+
+/* Subtle tactile press feedback */
+.pressable {
+  transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Whisper-quiet monochrome scrollbars */
+.editorial-scroll,
+.popover-scroll,
+.terminal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(113, 113, 122, 0.32) transparent;
+}
+
+.editorial-scroll::-webkit-scrollbar,
+.popover-scroll::-webkit-scrollbar,
+.terminal-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.editorial-scroll::-webkit-scrollbar-track,
+.popover-scroll::-webkit-scrollbar-track,
+.terminal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.editorial-scroll::-webkit-scrollbar-thumb,
+.popover-scroll::-webkit-scrollbar-thumb,
+.terminal-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(113, 113, 122, 0.3);
+  border-radius: 9999px;
+}
+
+.editorial-scroll::-webkit-scrollbar-thumb:hover,
+.popover-scroll::-webkit-scrollbar-thumb:hover,
+.terminal-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(161, 161, 170, 0.45);
+}
+
+/* Subtle monochrome-leaning highlight.js palette (Linear / Vercel Geist inspired) */
+.hljs {
+  background: transparent !important;
+  color: #e4e4e7;
+}
+
+:root:not(.dark) .hljs {
+  color: #18181b;
+}
+
+.dark .hljs-comment,
+.dark .hljs-quote,
+.dark .hljs-meta {
+  color: #71717a;
+  font-style: italic;
+}
+
+.dark .hljs-keyword,
+.dark .hljs-selector-tag,
+.dark .hljs-built_in,
+.dark .hljs-type {
+  color: #d4d4d8;
+  font-weight: 500;
+}
+
+.dark .hljs-string,
+.dark .hljs-attr,
+.dark .hljs-attribute,
+.dark .hljs-template-tag,
+.dark .hljs-template-variable {
+  color: #a3beac;
+}
+
+.dark .hljs-number,
+.dark .hljs-literal,
+.dark .hljs-variable,
+.dark .hljs-symbol {
+  color: #c4c9d4;
+}
+
+.dark .hljs-title,
+.dark .hljs-section,
+.dark .hljs-name,
+.dark .hljs-title.function_,
+.dark .hljs-title.class_ {
+  color: #fafafa;
+  font-weight: 500;
+}
+
+.dark .hljs-tag {
+  color: #a1a1aa;
+}
+
+.dark .hljs-punctuation,
+.dark .hljs-operator {
+  color: #8a8a93;
+}
+
+.dark .hljs-addition {
+  color: #86c79c;
+  background-color: rgba(98, 158, 118, 0.12);
+}
+
+.dark .hljs-deletion {
+  color: #e39191;
+  background-color: rgba(220, 82, 82, 0.12);
+}
+
+/* Light mode highlight.js tokens */
+:root:not(.dark) .hljs-comment,
+:root:not(.dark) .hljs-quote,
+:root:not(.dark) .hljs-meta {
+  color: #71717a;
+  font-style: italic;
+}
+
+:root:not(.dark) .hljs-keyword,
+:root:not(.dark) .hljs-selector-tag,
+:root:not(.dark) .hljs-built_in,
+:root:not(.dark) .hljs-type {
+  color: #18181b;
+  font-weight: 600;
+}
+
+:root:not(.dark) .hljs-string,
+:root:not(.dark) .hljs-attr,
+:root:not(.dark) .hljs-attribute {
+  color: #3f624c;
+}
+
+:root:not(.dark) .hljs-number,
+:root:not(.dark) .hljs-literal {
+  color: #3f3f46;
+}
+
+:root:not(.dark) .hljs-title,
+:root:not(.dark) .hljs-name {
+  color: #09090b;
+  font-weight: 500;
+}
+
+/* Streaming caret */
+@keyframes cortexPulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.cortex-pulse {
+  animation: cortexPulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressable,
+  .cortex-pulse {
+    animation: none !important;
+    transition: none !important;
+  }
+}

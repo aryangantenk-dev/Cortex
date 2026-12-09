@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>AskCortex — AI workspace for reasoning, code &amp; writing</title>
+<meta name='description' content='AskCortex is a browser-based AI workspace for step-by-step reasoning, runnable code, live HTML previews, clear writing, model choice, and image generation.'>
+<meta name='robots' content='index, follow'>
+<meta name='theme-color' content='#0B0B0C'>
+<link rel='canonical' href='https://askcortex.cyou/'>
+<meta property='og:type' content='website'>
+<meta property='og:site_name' content='AskCortex'>
+<meta property='og:title' content='AskCortex — AI workspace for reasoning, code &amp; writing'>
+<meta property='og:description' content='AskCortex is a browser-based AI workspace for step-by-step reasoning, runnable code, live HTML previews, clear writing, model choice, and image generation.'>
+<meta property='og:url' content='https://askcortex.cyou/'>
+<meta property='og:image' content='https://askcortex.cyou/og-image.png'>
+<meta property='og:image:alt' content='AskCortex: an AI workspace for reasoning, code, and writing'>
+<meta property='og:image:type' content='image/png'>
+<meta property='og:image:width' content='1200'>
+<meta property='og:image:height' content='630'>
+<meta name='twitter:card' content='summary_large_image'>
+<meta name='twitter:title' content='AskCortex — AI workspace for reasoning, code &amp; writing'>
+<meta name='twitter:description' content='AskCortex is a browser-based AI workspace for step-by-step reasoning, runnable code, live HTML previews, clear writing, model choice, and image generation.'>
+<meta name='twitter:image' content='https://askcortex.cyou/og-image.png'>
+<meta name='twitter:image:alt' content='AskCortex: an AI workspace for reasoning, code, and writing'>
+<script type='application/ld+json'>
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://askcortex.cyou/#website",
+      "url": "https://askcortex.cyou/",
+      "name": "AskCortex"
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://askcortex.cyou/#webpage",
+      "url": "https://askcortex.cyou/",
+      "name": "AskCortex — AI workspace for reasoning, code & writing",
+      "description": "AskCortex is a browser-based AI workspace for step-by-step reasoning, runnable code, live HTML previews, clear writing, model choice, and image generation.",
+      "inLanguage": "en",
+      "isPartOf": { "@id": "https://askcortex.cyou/#website" },
+      "mainEntity": { "@id": "https://askcortex.cyou/#webapplication" }
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://askcortex.cyou/#webapplication",
+      "name": "AskCortex",
+      "url": "https://askcortex.cyou/app",
+      "description": "A browser-based AI workspace for step-by-step reasoning, runnable code, live HTML previews, writing, model selection, and image generation.",
+      "applicationCategory": "Productivity",
+      "operatingSystem": "Any",
+      "browserRequirements": "Requires a modern web browser; works on desktop and mobile.",
+      "isAccessibleForFree": true,
+      "featureList": [
+        "Step-by-step reasoning",
+        "Runnable code in an in-browser Node.js sandbox",
+        "Live HTML and SVG previews",
+        "Writing and editing",
+        "Model selection per chat",
+        "Image generation"
+      ]
+    }
+  ]
+}
+</script>
+<link rel='icon' href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A0A0B'/%3E%3Cpolygon points='16,5 25.5,10.5 25.5,21.5 16,27 6.5,21.5 6.5,10.5' fill='none' stroke='%23E4E4E7' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M16 5 L16 27 M6.5 10.5 L25.5 21.5 M25.5 10.5 L6.5 21.5' stroke='%23A1A1AA' stroke-width='1.1'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23F4F4F5'/%3E%3C/svg%3E">
+<link rel='preconnect' href='https://fonts.googleapis.com'>
+<link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>
+<link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap'>
+<style>
+:root{--bg:#0B0B0C;--card:#141415;--hover:#1A1A1C;--inset:#0F0F10;--line:#242426;--line2:#323236;--badge:#2A2A2D;--ink:#F4F4F5;--muted:#8E8E93;--soft:#B4B4BA}
+html:root{background:var(--bg);color-scheme:dark;scroll-behavior:smooth}
+html body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+[hidden]{display:none !important}
+h1,h2,h3{letter-spacing:-0.025em}
+.mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tx{transition:all 150ms ease}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:8px}
+section[id]{scroll-margin-top:72px}
+.skip{position:absolute;left:12px;top:-48px;z-index:100;background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;font-weight:500}
+.skip:focus{top:10px}
+.navlink{padding:6px 12px;border-radius:9px;font-size:13.5px;color:var(--muted);transition:all 150ms ease;text-decoration:none}
+.navlink:hover{color:var(--ink);background:var(--card)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;transition:all 150ms ease;text-decoration:none;text-align:center}
+.btn-primary{background:var(--ink);color:var(--bg);border:1px solid var(--ink)}
+.btn-primary:hover{background:#FFFFFF;border-color:#FFFFFF}
+.btn-ghost{background:transparent;color:var(--soft);border:1px solid var(--line)}
+.btn-ghost:hover{background:var(--card);border-color:var(--line2);color:var(--ink)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:rgba(11,11,12,.6);color:var(--soft);font-size:12px;font-weight:500;transition:all 150ms ease}
+button.pill:hover{background:var(--hover);border-color:var(--line2);color:var(--ink)}
+.card{display:block;width:100%;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 16px;transition:all 150ms ease;text-align:left;cursor:pointer;color:var(--ink)}
+.card:hover{background:var(--hover);border-color:var(--line2)}
+.panel{border:1px solid var(--line);background:var(--card);border-radius:16px}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:7px;border:1px solid var(--badge);background:var(--inset);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:var(--soft)}
+.tab{padding:5px 10px;border-radius:8px;font-size:12.5px;color:var(--muted);transition:all 150ms ease;border:1px solid transparent}
+.tab:hover{color:var(--ink);background:var(--hover)}
+.tab[aria-selected='true']{color:var(--ink);background:var(--hover);border-color:var(--line)}
+.copy{padding:5px 10px;border-radius:8px;font-size:12.5px;color:var(--soft);border:1px solid var(--line);background:transparent;transition:all 150ms ease}
+.copy:hover{background:var(--hover);border-color:var(--line2);color:var(--ink)}
+.artifact{border:1px solid var(--line);background:var(--inset);border-radius:12px;overflow:hidden}
+.code{margin:0;padding:14px 16px;overflow:auto;max-height:300px;font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.65;color:var(--soft);background:var(--inset);white-space:pre}
+.code code{font-family:inherit}
+.out{border-top:1px solid var(--line);padding:12px 16px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12.5px;line-height:1.7;background:var(--bg)}
+.think-btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);padding:2px 0;transition:all 150ms ease}
+.think-btn:hover{color:var(--ink)}
+.think-btn svg{transition:transform 150ms ease}
+.think-btn[aria-expanded='true'] svg{transform:rotate(180deg)}
+.think-body{margin-top:8px;border-left:1px solid var(--line);padding-left:12px;font-size:13px;color:var(--muted)}
+.think-body p{margin:0 0 8px}
+.steps{margin:0;padding-left:22px;display:grid;gap:6px;list-style:decimal}
+.steps li::marker{color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:12px}
+.list{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:13.5px;color:var(--muted)}
+.tbl{border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:12.5px;background:var(--inset)}
+.tr{display:grid;grid-template-columns:1.5fr .7fr .9fr;gap:8px;padding:8px 12px;border-top:1px solid var(--line);color:var(--muted)}
+.tr:first-child{border-top:0}
+.tr.th{color:var(--soft);font-weight:500;background:var(--card)}
+.tr.ok{color:var(--ink);background:var(--card)}
+.tag{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:7px;border:1px solid var(--badge);background:var(--inset);font-size:12px;color:var(--ink)}
+.ba{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--inset)}
+.ba.after{background:var(--card);border-color:var(--line2)}
+.ba-h{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:12px;color:var(--muted)}
+.ba p{margin:0;font-size:13.5px;line-height:1.6}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--inset)}
+.seg button{padding:5px 12px;border-radius:8px;font-size:12.5px;color:var(--muted);transition:all 150ms ease}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed='true']{background:var(--hover);color:var(--ink)}
+.pop{position:absolute;z-index:30;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.opt{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;font-size:12.5px;color:var(--muted);text-align:left;transition:all 150ms ease}
+.opt:hover{background:var(--hover);color:var(--ink)}
+.opt[aria-pressed='true']{color:var(--ink)}
+.opt[aria-pressed='true']::after{content:'';width:6px;height:6px;border-radius:2px;background:var(--ink)}
+.dot{width:6px;height:6px;border-radius:2px;background:var(--muted);flex:none;margin-top:9px}
+.faq-item{border-bottom:1px solid var(--line)}
+.faq-q{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;padding:18px 0;text-align:left;font-size:15.5px;font-weight:500;color:var(--ink);transition:all 150ms ease}
+.faq-q:hover{color:#FFFFFF}
+.faq-q svg{flex:none;color:var(--muted);transition:transform 200ms ease}
+.faq-item[data-open='true'] .faq-q svg{transform:rotate(180deg)}
+.faq-a{display:grid;grid-template-rows:0fr;transition:grid-template-rows 220ms ease}
+.faq-a>div{overflow:hidden;visibility:hidden;transition:visibility 0s linear 220ms}
+.faq-item[data-open='true'] .faq-a{grid-template-rows:1fr}
+.faq-item[data-open='true'] .faq-a>div{visibility:visible;transition-delay:0s}
+.faq-a p{margin:0;padding:0 0 18px;font-size:14.5px;color:var(--muted);max-width:62ch}
+.fade-in{animation:fadein 220ms ease both}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.thinking{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:0;margin:auto;width:min(92vw,460px)}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+@media (prefers-reduced-motion:reduce){html:root{scroll-behavior:auto}*,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}}
+</style>
+<script src='https://cdn.tailwindcss.com'></script>
+</head>
+<body>
+<a href='#main' class='skip'>Skip to content</a>
+<header id='top' class='sticky top-0 z-50 border-b border-[#242426] bg-[#0B0B0C]/85 backdrop-blur'>
+<div class='mx-auto flex h-14 max-w-6xl items-center justify-between px-5 sm:px-6'>
+<a href='#top' class='tx flex items-center gap-2.5 rounded-lg' aria-label='AskCortex, back to top'>
+<span class='inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#2A2A2D] bg-[#141415] text-[#E4E4E7]' aria-hidden='true'><svg viewBox='0 0 32 32' width='20' height='20' fill='none' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'><polygon points='16,3.5 26.8,9.75 26.8,22.25 16,28.5 5.2,22.25 5.2,9.75' stroke='currentColor' stroke-width='1.25' stroke-linejoin='round' opacity='.72'/><polygon points='16,3.5 26.8,22.25 5.2,22.25' stroke='currentColor' stroke-width='1' stroke-linejoin='round' opacity='.52'/><polygon points='16,28.5 26.8,9.75 5.2,9.75' stroke='currentColor' stroke-width='1' stroke-linejoin='round' opacity='.52'/><line x1='16' y1='3.5' x2='16' y2='28.5' stroke='currentColor' stroke-width='.9' opacity='.38'/><line x1='5.2' y1='9.75' x2='26.8' y2='22.25' stroke='currentColor' stroke-width='.9' opacity='.38'/><line x1='26.8' y1='9.75' x2='5.2' y2='22.25' stroke='currentColor' stroke-width='.9' opacity='.38'/><circle cx='16' cy='3.5' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='26.8' cy='9.75' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='26.8' cy='22.25' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='16' cy='28.5' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='5.2' cy='22.25' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='5.2' cy='9.75' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='16' cy='16' r='1.8' fill='#141415' stroke='currentColor' stroke-width='1.2'/></svg></span>
+<span class='text-[15px] font-semibold tracking-[-0.02em]'>AskCortex</span>
+</a>
+<nav class='hidden items-center gap-1 md:flex' aria-label='Primary'>
+<a class='navlink' href='#features'>Features</a>
+<a class='navlink' href='#compare'>Compare</a>
+<a class='navlink' href='#beta'>Beta</a>
+<a class='navlink' href='#faq'>FAQ</a>
+</nav>
+<div class='flex items-center gap-2'>
+<a href='/app' class='btn btn-primary hidden h-9 rounded-full px-4 text-[13px] sm:inline-flex'>Try the beta</a>
+<button id='menuBtn' type='button' class='tx inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#242426] text-[#B4B4BA] hover:bg-[#141415] hover:text-[#F4F4F5] md:hidden' aria-expanded='false' aria-controls='mobileMenu' aria-label='Open menu'>
+<svg data-i='open' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' aria-hidden='true'><path d='M4 7h16M4 12h16M4 17h16'/></svg>
+<svg data-i='close' hidden width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' aria-hidden='true'><path d='M6 6l12 12M18 6L6 18'/></svg>
+</button>
+</div>
+</div>
+<div id='mobileMenu' hidden class='border-t border-[#242426] bg-[#0B0B0C] md:hidden'>
+<nav class='mx-auto flex max-w-6xl flex-col gap-1 px-5 py-3' aria-label='Mobile'>
+<a class='navlink' href='#features'>Features</a>
+<a class='navlink' href='#compare'>Compare</a>
+<a class='navlink' href='#beta'>Beta</a>
+<a class='navlink' href='#faq'>FAQ</a>
+<a href='/app' class='btn btn-primary mt-2 rounded-xl px-4 py-3 text-[14px]'>Try the beta</a>
+</nav>
+</div>
+</header>
+<main id='main'>
+<section class='px-5 pb-6 pt-14 sm:px-6 sm:pb-12 sm:pt-24' aria-label='Introduction'>
+<div class='mx-auto max-w-6xl'>
+<div class='mx-auto max-w-3xl text-center'>
+<div class='inline-flex items-center gap-2 rounded-full border border-[#242426] bg-[#141415] px-3 py-1 text-[12px] text-[#B4B4BA]'><span class='h-1.5 w-1.5 rounded-full bg-[#F4F4F5]' aria-hidden='true'></span>Public beta</div>
+<h1 class='mt-6 text-[40px] font-semibold leading-[1.05] text-[#F4F4F5] sm:text-[60px]'>An AI workspace for reasoning, code, and writing.</h1>
+<p class='mx-auto mt-5 max-w-2xl text-[16px] text-[#8E8E93] sm:text-[18px]'>AskCortex works through hard problems step by step, writes and runs code, previews live HTML inside the chat, tightens your writing, and draws an image when you ask for one.</p>
+<div class='mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center'>
+<a href='/app' class='btn btn-primary rounded-xl px-6 py-3.5 text-[15px]'>Try the beta<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M5 12h14M12 5l7 7-7 7'/></svg></a>
+<a href='#demo' class='btn btn-ghost rounded-xl px-5 py-3.5 text-[15px]'>See how it works</a>
+</div>
+<p class='mt-4 text-[12.5px] text-[#8E8E93]'>Opens the chat at <span class='mono text-[#B4B4BA]'>askcortex.cyou/app</span>. No checkout, no card.</p>
+</div>
+<div id='demo' class='mx-auto mt-12 max-w-4xl sm:mt-16'>
+<div class='overflow-hidden rounded-2xl border border-[#242426] bg-[#0B0B0C]'>
+<div class='flex items-center justify-between gap-2 border-b border-[#242426] bg-[#0F0F10] px-3 py-2'>
+<div class='relative'>
+<button id='modelBtn' type='button' class='pill' aria-expanded='false' aria-haspopup='true' aria-label='Choose model'><span class='mono max-w-[130px] truncate' data-model-label>max</span><svg width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg></button>
+<div id='modelMenu' hidden class='pop left-0 top-full mt-2 w-56' role='group' aria-label='Models'>
+<button type='button' class='opt' data-model-set='max' aria-pressed='true'><span class='mono'>max</span></button>
+<button type='button' class='opt' data-model-set='DeepSeek V4.1 Flash' aria-pressed='false'><span>DeepSeek V4.1 Flash</span></button>
+<button type='button' class='opt' data-model-set='Nemotron 3 Ultra' aria-pressed='false'><span>Nemotron 3 Ultra</span></button>
+<button type='button' class='opt' data-model-set='Hunyuan 4 Preview' aria-pressed='false'><span>Hunyuan 4 Preview</span></button>
+</div>
+</div>
+<span class='mono hidden text-[12px] text-[#8E8E93] sm:inline'>askcortex.cyou/app</span>
+<div class='relative flex items-center gap-1'>
+<button id='resetBtn' type='button' class='tx inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#8E8E93] hover:bg-[#141415] hover:text-[#F4F4F5]' aria-label='New chat' title='New chat'><svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' aria-hidden='true'><path d='M12 5v14M5 12h14'/></svg></button>
+<button id='settingsBtn' type='button' class='tx inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#8E8E93] hover:bg-[#141415] hover:text-[#F4F4F5]' aria-expanded='false' aria-haspopup='true' aria-label='Settings' title='Settings'><svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' aria-hidden='true'><path d='M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M21 18h-1'/><circle cx='16' cy='6' r='2.2'/><circle cx='10' cy='12' r='2.2'/><circle cx='17.5' cy='18' r='2.2'/></svg></button>
+<div id='settingsMenu' hidden class='pop right-0 top-full mt-2 w-64'>
+<div class='px-2.5 pb-1 pt-1.5 text-[11.5px] uppercase tracking-wider text-[#8E8E93]'>Reasoning effort</div>
+<div class='px-2 pb-2'><div class='seg' role='group' aria-label='Reasoning effort'><button type='button' data-effort-set='Low' aria-pressed='false'>Low</button><button type='button' data-effort-set='Med' aria-pressed='true'>Med</button><button type='button' data-effort-set='High' aria-pressed='false'>High</button></div></div>
+<div class='border-t border-[#242426] px-2.5 py-2 text-[12.5px] text-[#8E8E93]'><div class='flex justify-between py-0.5'><span>Theme</span><span class='text-[#B4B4BA]'>Dark</span></div><div class='flex justify-between py-0.5'><span>Language</span><span class='text-[#B4B4BA]'>Auto-detect</span></div></div>
+</div>
+</div>
+</div>
+<div id='demoBody' class='h-[470px] overflow-y-auto sm:h-[540px]'>
+<div id='demoEmpty' class='flex min-h-full flex-col items-center justify-center px-4 py-8 text-center sm:px-8'>
+<span class='inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#2A2A2D] bg-[#141415] text-[#E4E4E7]' aria-hidden='true'><svg viewBox='0 0 32 32' width='26' height='26' fill='none' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'><polygon points='16,3.5 26.8,9.75 26.8,22.25 16,28.5 5.2,22.25 5.2,9.75' stroke='currentColor' stroke-width='1.25' stroke-linejoin='round' opacity='.72'/><polygon points='16,3.5 26.8,22.25 5.2,22.25' stroke='currentColor' stroke-width='1' stroke-linejoin='round' opacity='.52'/><polygon points='16,28.5 26.8,9.75 5.2,9.75' stroke='currentColor' stroke-width='1' stroke-linejoin='round' opacity='.52'/><line x1='16' y1='3.5' x2='16' y2='28.5' stroke='currentColor' stroke-width='.9' opacity='.38'/><line x1='5.2' y1='9.75' x2='26.8' y2='22.25' stroke='currentColor' stroke-width='.9' opacity='.38'/><line x1='26.8' y1='9.75' x2='5.2' y2='22.25' stroke='currentColor' stroke-width='.9' opacity='.38'/><circle cx='16' cy='3.5' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='26.8' cy='9.75' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='26.8' cy='22.25' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='16' cy='28.5' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='5.2' cy='22.25' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='5.2' cy='9.75' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='16' cy='16' r='1.8' fill='#141415' stroke='currentColor' stroke-width='1.2'/></svg></span>
+<p class='mt-4 text-[22px] font-semibold tracking-[-0.025em] sm:text-[26px]'>What would you like to build?</p>
+<p class='mt-1.5 text-[13.5px] text-[#8E8E93]'>Pick a starter to see how it answers.</p>
+<div class='mt-6 grid w-full max-w-xl grid-cols-1 gap-2.5 sm:grid-cols-2'>
+<button type='button' class='card' data-scn='clock'><span class='flex items-center justify-between gap-2'><span class='text-[14px] font-medium'>Interactive Clock</span><span class='mono text-[11px] text-[#8E8E93]'>preview</span></span><span class='mt-1 block text-[13px] leading-[1.5] text-[#8E8E93]'>A live analog clock in HTML, CSS and JS</span></button>
+<button type='button' class='card' data-scn='logic'><span class='flex items-center justify-between gap-2'><span class='text-[14px] font-medium'>Logic Reasoning</span><span class='mono text-[11px] text-[#8E8E93]'>High</span></span><span class='mt-1 block text-[13px] leading-[1.5] text-[#8E8E93]'>Solve a deployment puzzle step by step</span></button>
+<button type='button' class='card' data-scn='limiter'><span class='flex items-center justify-between gap-2'><span class='text-[14px] font-medium'>API Rate Limiter</span><span class='mono text-[11px] text-[#8E8E93]'>code</span></span><span class='mt-1 block text-[13px] leading-[1.5] text-[#8E8E93]'>A token bucket in JS, with tests you can run</span></button>
+<button type='button' class='card' data-scn='edit'><span class='flex items-center justify-between gap-2'><span class='text-[14px] font-medium'>Editorial Review</span><span class='mono text-[11px] text-[#8E8E93]'>writing</span></span><span class='mt-1 block text-[13px] leading-[1.5] text-[#8E8E93]'>Tighten a bloated paragraph and show every cut</span></button>
+</div>
+<noscript><p class='mt-4 text-[13px] text-[#8E8E93]'>The interactive demo needs JavaScript. You can still open the app directly.</p></noscript>
+</div>
+<div id='demoChat' hidden aria-live='polite' class='space-y-5 px-4 py-5 sm:px-6'></div>
+</div>
+<div class='border-t border-[#242426] bg-[#0F0F10] p-3'>
+<form id='demoForm' class='rounded-xl border border-[#242426] bg-[#141415] px-3 pb-2 pt-2.5' autocomplete='off'>
+<label for='demoInput' class='sr-only'>Message AskCortex</label>
+<input id='demoInput' type='text' placeholder='Message AskCortex…' class='block w-full bg-transparent text-[14.5px] text-[#F4F4F5] placeholder:text-[#8E8E93] focus:outline-none'>
+<div class='mt-2 flex items-center justify-between'>
+<div class='flex min-w-0 items-center gap-1.5'>
+<span class='inline-flex h-8 w-8 items-center justify-center text-[#8E8E93]' aria-hidden='true'><svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg></span>
+<button id='effortBtn' type='button' class='pill' aria-label='Cycle reasoning effort'><span class='inline-flex items-end gap-[2px] pb-[1px]' aria-hidden='true'><span data-bar='1' class='block w-[2.5px] rounded-full bg-[#F4F4F5]' style='height:5px'></span><span data-bar='2' class='block w-[2.5px] rounded-full bg-[#F4F4F5]' style='height:8px'></span><span data-bar='3' class='block w-[2.5px] rounded-full bg-[#F4F4F5]' style='height:11px'></span></span><span data-effort-label>Med</span></button>
+<span class='pill mono'><span class='max-w-[110px] truncate' data-model-label>max</span></span>
+</div>
+<button type='submit' class='tx inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F4F4F5] text-[#0B0B0C] hover:bg-white' aria-label='Send'><svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 19V5M5 12l7-7 7 7'/></svg></button>
+</div>
+</form>
+</div>
+</div>
+<p class='mt-3 text-center text-[12.5px] text-[#8E8E93]'>Interactive demo: scripted replies, real in-browser code. <a href='/app' class='tx underline underline-offset-4 hover:text-[#F4F4F5]'>Open the real app</a></p>
+</div>
+</div>
+</section>
+<section id='features' class='px-5 py-20 sm:px-6 sm:py-28' aria-labelledby='features-h'>
+<div class='mx-auto max-w-6xl'>
+<h2 id='features-h' class='max-w-2xl text-[30px] font-semibold leading-[1.1] sm:text-[40px]'>Built for work that needs more than a chat box.</h2>
+<p class='mt-4 max-w-xl text-[15.5px] text-[#8E8E93]'>Four things AskCortex does well, none of them decoration.</p>
+<div class='mt-10 grid grid-cols-1 gap-4 md:grid-cols-12'>
+<article class='panel p-6 sm:p-7 md:col-span-7'>
+<h3 class='text-[19px] font-semibold'>Live HTML preview and code sandbox</h3>
+<p class='mt-2 max-w-md text-[14.5px] text-[#8E8E93]'>Ask for a page, a widget or a script and watch it render next to the code. HTML and SVG preview live in the chat, and a Node.js sandbox runs in your browser, so scripts and packages work without a server.</p>
+<div class='mt-6 overflow-hidden rounded-xl border border-[#242426] bg-[#0F0F10]'>
+<div class='flex items-center gap-1 border-b border-[#242426] px-2 py-1.5'><span class='rounded-lg border border-[#242426] bg-[#1A1A1C] px-2.5 py-1 text-[12.5px] text-[#F4F4F5]'>Preview</span><span class='px-2.5 py-1 text-[12.5px] text-[#8E8E93]'>Code</span></div>
+<pre class='code' style='max-height:none'><code>&lt;button id='go'&gt;Click me&lt;/button&gt;
+&lt;script&gt;
+  go.onclick = () =&gt; go.textContent = 'Rendered live';
+&lt;/script&gt;</code></pre>
+</div>
+</article>
+<article class='panel p-6 sm:p-7 md:col-span-5'>
+<div class='flex items-center justify-between gap-3'><h3 class='text-[19px] font-semibold'>Structured reasoning</h3><span class='chip'>High</span></div>
+<p class='mt-2 text-[14.5px] text-[#8E8E93]'>Hard problems get worked step by step instead of guessed. Set the effort to Low, Med or High, and open the Thought for block when you want to see how it got there.</p>
+<ol class='steps mt-5 text-[13.5px] text-[#B4B4BA]'><li>Lay out the cases</li><li>Eliminate with each clue</li><li>Verify the answer against all of them</li></ol>
+</article>
+<article class='panel p-6 sm:p-7 md:col-span-5'>
+<h3 class='text-[19px] font-semibold'>Editorial and sharp writing</h3>
+<p class='mt-2 text-[14.5px] text-[#8E8E93]'>Draft, tighten or rewrite. It flags filler, hedging and buried points, then shows exactly what it cut. Replies come back in the language you write in.</p>
+<div class='mt-5 flex items-baseline gap-3'><span class='mono text-[28px] font-medium text-[#8E8E93]'>46</span><span class='text-[#8E8E93]'>→</span><span class='mono text-[28px] font-medium text-[#F4F4F5]'>14</span><span class='text-[13px] text-[#8E8E93]'>words, same message</span></div>
+</article>
+<article class='panel p-6 sm:p-7 md:col-span-7'>
+<div class='flex items-center justify-between gap-3'><h3 class='text-[19px] font-semibold'>Flexible model control</h3><span class='chip'>max</span></div>
+<p class='mt-2 max-w-lg text-[14.5px] text-[#8E8E93]'>Pick the model per chat, with <span class='mono text-[#B4B4BA]'>max</span> as the default, and set how hard it thinks. Attach files and images, let it search the web when you need fresh facts, or just ask for a picture: the agent calls its image tool on its own, with no special button.</p>
+<div class='mt-5 flex flex-wrap items-center gap-4'>
+<div class='seg' role='group' aria-label='Reasoning effort'><button type='button' data-effort-set='Low' aria-pressed='false'>Low</button><button type='button' data-effort-set='Med' aria-pressed='true'>Med</button><button type='button' data-effort-set='High' aria-pressed='false'>High</button></div>
+<p id='effortDesc' class='text-[13.5px] text-[#8E8E93]'>The balanced default for everyday work.</p>
+</div>
+</article>
+</div>
+</div>
+</section>
+<section id='compare' class='px-5 py-20 sm:px-6 sm:py-28' aria-labelledby='compare-h'>
+<div class='mx-auto max-w-4xl'>
+<h2 id='compare-h' class='text-[30px] font-semibold leading-[1.1] sm:text-[40px]'>How AskCortex compares with Claude Pro</h2>
+<p class='mt-4 max-w-xl text-[15.5px] text-[#8E8E93]'>A plain look at what you get. Other products change their plans and prices, so check their pages before you decide.</p>
+<div class='panel mt-10 overflow-hidden'>
+<div class='hidden border-b border-[#242426] px-6 py-3 text-[12.5px] text-[#8E8E93] sm:grid sm:grid-cols-[1fr_1.5fr_1.5fr] sm:gap-6'><span></span><span>Claude Pro</span><span class='text-[#F4F4F5]'>AskCortex <span class='chip ml-1'>beta</span></span></div>
+<div class='border-b border-[#242426] px-5 py-5 last:border-b-0 sm:grid sm:grid-cols-[1fr_1.5fr_1.5fr] sm:gap-6 sm:px-6'><div class='text-[13.5px] font-medium text-[#F4F4F5]'>Monthly cost</div><div class='mt-2 text-[14px] text-[#8E8E93] sm:mt-0'><span class='mb-0.5 block text-[11.5px] uppercase tracking-wider sm:hidden'>Claude Pro</span>About Rp300,000</div><div class='mt-3 text-[14px] text-[#F4F4F5] sm:mt-0'><span class='mb-0.5 block text-[11.5px] uppercase tracking-wider text-[#8E8E93] sm:hidden'>AskCortex</span>Beta: open to use, no checkout yet</div></div>
+<div class='border-b border-[#242426] px-5 py-5 last:border-b-0 sm:grid sm:grid-cols-[1fr_1.5fr_1.5fr] sm:gap-6 sm:px-6'><div class='text-[13.5px] font-medium text-[#F4F4F5]'>Reasoning and coding</div><div class='mt-2 text-[14px] text-[#8E8E93] sm:mt-0'><span class='mb-0.5 block text-[11.5px] uppercase tracking-wider sm:hidden'>Claude Pro</span>Reasoning and coding on Anthropic's paid plan</div><div class='mt-3 text-[14px] text-[#F4F4F5] sm:mt-0'><span class='mb-0.5 block text-[11.5px] uppercase tracking-wider text-[#8E8E93] sm:hidden'>AskCortex</span>Low, Med and High reasoning effort, plus an in-browser Node.js sandbox</div></div>
+<div class='border-b border-[#242426] px-5 py-5 last:border-b-0 sm:grid sm:grid-cols-[1fr_1.5fr_1.5fr] sm:gap-6 sm:px-6'><div class='text-[13.5px] font-medium text-[#F4F4F5]'>Live preview</div><div class='mt-2 text-[14px] text-[#8E8E93] sm:mt-0'><span class='mb-0.5 block text-[11.5px] uppercase tracking-wider sm:hidden'>Claude Pro</span>Artifacts for HTML, SVG and code</div><div class='mt-3 text-[14px] text-[#F4F4F5] sm:mt-0'><span class='mb-0.5 block text-[11.5px] uppercase tracking-wider text-[#8E8E93] sm:hidden'>AskCortex</span>Live HTML and SVG preview next to the code</div></div>
+<div class='border-b border-[#242426] px-5 py-5 last:border-b-0 sm:grid sm:grid-cols-[1fr_1.5fr_1.5fr] sm:gap-6 sm:px-6'><div class='text-[13.5px] font-medium text-[#F4F4F5]'>Model choice</div><div class='mt-2 text-[14px] text-[#8E8E93] sm:mt-0'><span class='mb-0.5 block text-[11.5px] uppercase tracking-wider sm:hidden'>Claude Pro</span>Claude models</div><div class='mt-3 text-[14px] text-[#F4F4F5] sm:mt-0'><span class='mb-0.5 block text-[11.5px] uppercase tracking-wider text-[#8E8E93] sm:hidden'>AskCortex</span>Switch models per chat, with max as the default</div></div>
+</div>
+<p class='mt-4 text-[12.5px] text-[#8E8E93]'>Claude Pro's price is approximate and varies by currency and tax. Details reflect public information and can change.</p>
+</div>
+</section>
+<section id='beta' class='px-5 py-20 sm:px-6 sm:py-28' aria-labelledby='beta-h'>
+<div class='mx-auto max-w-xl'>
+<div class='panel p-6 sm:p-8'>
+<div class='flex items-center justify-between gap-3'><span class='chip'>BETA</span><span class='mono text-[12px] text-[#8E8E93]'>askcortex.cyou/app</span></div>
+<h2 id='beta-h' class='mt-5 text-[28px] font-semibold leading-tight sm:text-[34px]'>Try the AskCortex public beta</h2>
+<p class='mt-3 text-[15px] text-[#8E8E93]'>There's no checkout and no card. Open the app and start typing. Rough edges are expected, and your feedback shapes what gets fixed first.</p>
+<ul class='mt-6 space-y-3 text-[14.5px] text-[#B4B4BA]'>
+<li class='flex gap-3'><span class='dot' aria-hidden='true'></span><span>Full access to the <span class='mono text-[#F4F4F5]'>max</span> model, plus a model switcher</span></li>
+<li class='flex gap-3'><span class='dot' aria-hidden='true'></span><span><span class='mono text-[#F4F4F5]'>High</span> reasoning mode with visible thinking</span></li>
+<li class='flex gap-3'><span class='dot' aria-hidden='true'></span><span>Live HTML preview and an in-browser Node.js sandbox</span></li>
+<li class='flex gap-3'><span class='dot' aria-hidden='true'></span><span>File and image attachments</span></li>
+<li class='flex gap-3'><span class='dot' aria-hidden='true'></span><span>Image generation, called by the agent when you ask</span></li>
+</ul>
+<a href='/app' class='btn btn-primary mt-8 flex w-full rounded-xl px-5 py-3.5 text-[15px]'>Try the beta<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M5 12h14M12 5l7 7-7 7'/></svg></a>
+<p class='mt-3 text-center text-[12.5px] text-[#8E8E93]'>No checkout. No card. Nothing to install.</p>
+</div>
+</div>
+</section>
+<section id='faq' class='px-5 py-20 sm:px-6 sm:py-28' aria-labelledby='faq-h'>
+<div class='mx-auto max-w-3xl'>
+<h2 id='faq-h' class='text-[30px] font-semibold leading-[1.1] sm:text-[40px]'>Frequently asked questions about AskCortex</h2>
+<div class='mt-8 border-t border-[#242426]'>
+<div class='faq-item' data-open='false'><h3><button type='button' class='faq-q' id='q1' aria-expanded='false' aria-controls='a1'>How is AskCortex different from Claude Pro?<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg></button></h3><div class='faq-a' id='a1' role='region' aria-labelledby='q1'><div><p>They are different products with different trade-offs. AskCortex is a browser workspace built around step-by-step reasoning, runnable code and live previews, with a model switcher, and it is in beta right now. Claude Pro is Anthropic's paid plan for its own models. Try both on your real work and keep whichever fits.</p></div></div></div>
+<div class='faq-item' data-open='false'><h3><button type='button' class='faq-q' id='q2' aria-expanded='false' aria-controls='a2'>What does beta mean, and what does it cost?<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg></button></h3><div class='faq-a' id='a2' role='region' aria-labelledby='q2'><div><p>Beta means it is still being shaped: things can change or break, and feedback is welcome. Right now there is no checkout or subscription. You just open the app and start typing.</p></div></div></div>
+<div class='faq-item' data-open='false'><h3><button type='button' class='faq-q' id='q3' aria-expanded='false' aria-controls='a3'>Do I need to be a programmer?<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg></button></h3><div class='faq-a' id='a3' role='region' aria-labelledby='q3'><div><p>No. Writers, students and admins use the same chat for drafting, summarizing, research and planning. Code, live previews and the sandbox are there when you want them, and out of the way when you do not.</p></div></div></div>
+<div class='faq-item' data-open='false'><h3><button type='button' class='faq-q' id='q4' aria-expanded='false' aria-controls='a4'>Does it work on my phone, and in my language?<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg></button></h3><div class='faq-a' id='a4' role='region' aria-labelledby='q4'><div><p>Yes to both. It runs in any modern mobile or desktop browser with nothing to install. The interface switches automatically between English, Indonesian, Chinese, Portuguese, Japanese, Korean, Spanish, German and French based on where you are, and you can change it in Settings. Replies come back in the language you write in.</p></div></div></div>
+<div class='faq-item' data-open='false'><h3><button type='button' class='faq-q' id='q5' aria-expanded='false' aria-controls='a5'>Can it generate images?<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg></button></h3><div class='faq-a' id='a5' role='region' aria-labelledby='q5'><div><p>Yes. Just ask for one in the chat. The agent calls its image tool on its own, picks a sensible aspect ratio and size, and can edit the result if you ask for changes. There is no special button or mode to switch on.</p></div></div></div>
+</div>
+</div>
+</section>
+</main>
+<footer class='border-t border-[#242426]'>
+<div class='mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6'>
+<div class='flex items-center gap-3'>
+<span class='inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#2A2A2D] bg-[#141415] text-[#E4E4E7]' aria-hidden='true'><svg viewBox='0 0 32 32' width='20' height='20' fill='none' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'><polygon points='16,3.5 26.8,9.75 26.8,22.25 16,28.5 5.2,22.25 5.2,9.75' stroke='currentColor' stroke-width='1.25' stroke-linejoin='round' opacity='.72'/><polygon points='16,3.5 26.8,22.25 5.2,22.25' stroke='currentColor' stroke-width='1' stroke-linejoin='round' opacity='.52'/><polygon points='16,28.5 26.8,9.75 5.2,9.75' stroke='currentColor' stroke-width='1' stroke-linejoin='round' opacity='.52'/><line x1='16' y1='3.5' x2='16' y2='28.5' stroke='currentColor' stroke-width='.9' opacity='.38'/><line x1='5.2' y1='9.75' x2='26.8' y2='22.25' stroke='currentColor' stroke-width='.9' opacity='.38'/><line x1='26.8' y1='9.75' x2='5.2' y2='22.25' stroke='currentColor' stroke-width='.9' opacity='.38'/><circle cx='16' cy='3.5' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='26.8' cy='9.75' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='26.8' cy='22.25' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='16' cy='28.5' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='5.2' cy='22.25' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='5.2' cy='9.75' r='1.45' fill='#141415' stroke='currentColor' stroke-width='1.1'/><circle cx='16' cy='16' r='1.8' fill='#141415' stroke='currentColor' stroke-width='1.2'/></svg></span>
+<div><div class='text-[14px] font-medium'>askcortex.cyou</div><div class='text-[12.5px] text-[#8E8E93]'>© 2026 AskCortex</div></div>
+</div>
+<nav class='flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-[#8E8E93]' aria-label='Footer'>
+<button type='button' data-dialog='terms' class='tx hover:text-[#F4F4F5]'>Terms of Service</button>
+<button type='button' data-dialog='privacy' class='tx hover:text-[#F4F4F5]'>Privacy Policy</button>
+<button type='button' data-dialog='contact' class='tx hover:text-[#F4F4F5]'>Contact</button>
+</nav>
+</div>
+</footer>
+<dialog id='infoDialog' aria-labelledby='dlgTitle'>
+<div class='p-6'>
+<div class='flex items-start justify-between gap-4'>
+<h2 id='dlgTitle' class='text-[18px] font-semibold'></h2>
+<button id='dlgClose' type='button' class='tx -mr-1 -mt-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#8E8E93] hover:bg-[#1A1A1C] hover:text-[#F4F4F5]' aria-label='Close'><svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' aria-hidden='true'><path d='M6 6l12 12M18 6L6 18'/></svg></button>
+</div>
+<div id='dlgBody' class='mt-3 text-[14.5px] leading-[1.65] text-[#B4B4BA]'></div>
+</div>
+</dialog>
+<script>
+(function () {
+  'use strict';
+  const NL = String.fromCharCode(10);
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const guard = (name, fn) => { try { fn(); } catch (err) { if (window.console) console.error('[landing] ' + name, err); } };
+  const CONTACT_EMAIL = '';
+  const CHEV = `<svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg>`;
+
+  /* ---------- shared state: reasoning effort and model ---------- */
+  const EFFORTS = ['Low', 'Med', 'High'];
+  const EFFORT_DESC = { Low: 'Quick answers for simple questions.', Med: 'The balanced default for everyday work.', High: 'Slows down and works through hard problems step by step.' };
+  const THINK = { Low: '1.2', Med: '2.4', High: '3.8' };
+  let effort = 'Med';
+  function setEffort(v) {
+    effort = v;
+    $$('[data-effort-label]').forEach((el) => { el.textContent = v; });
+    const n = EFFORTS.indexOf(v) + 1;
+    $$('[data-bar]').forEach((b) => { b.style.opacity = Number(b.getAttribute('data-bar')) <= n ? '1' : '0.28'; });
+    $$('[data-effort-set]').forEach((b) => { b.setAttribute('aria-pressed', String(b.getAttribute('data-effort-set') === v)); });
+    const d = $('#effortDesc');
+    if (d) d.textContent = EFFORT_DESC[v];
+  }
+  function setModel(m) {
+    $$('[data-model-label]').forEach((el) => { el.textContent = m; });
+    $$('[data-model-set]').forEach((b) => { b.setAttribute('aria-pressed', String(b.getAttribute('data-model-set') === m)); });
+  }
+  $$('[data-effort-set]').forEach((b) => b.addEventListener('click', () => setEffort(b.getAttribute('data-effort-set'))));
+  guard('effortBtn', () => { $('#effortBtn').addEventListener('click', () => setEffort(EFFORTS[(EFFORTS.indexOf(effort) + 1) % EFFORTS.length])); });
+
+  /* ---------- mobile menu ---------- */
+  guard('menu', () => {
+    const btn = $('#menuBtn'), menu = $('#mobileMenu');
+    const iconOpen = $('[data-i=open]', btn), iconClose = $('[data-i=close]', btn);
+    const toggleAttr = (el, on) => { if (on) el.setAttribute('hidden', ''); else el.removeAttribute('hidden'); };
+    const set = (open) => {
+      menu.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      toggleAttr(iconOpen, open);
+      toggleAttr(iconClose, !open);
+    };
+    btn.addEventListener('click', () => set(menu.hidden));
+    $$('a', menu).forEach((a) => a.addEventListener('click', () => set(false)));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+    if (window.matchMedia) window.matchMedia('(min-width: 768px)').addEventListener('change', (e) => { if (e.matches) set(false); });
+  });
+
+  /* ---------- popovers (model + settings) ---------- */
+  const pops = [];
+  function closePops(except) {
+    pops.forEach((p) => {
+      if (p.panel !== except) { p.panel.hidden = true; p.btn.setAttribute('aria-expanded', 'false'); }
+    });
+  }
+  guard('popovers', () => {
+    [['#modelBtn', '#modelMenu'], ['#settingsBtn', '#settingsMenu']].forEach((pair) => {
+      const btn = $(pair[0]), panel = $(pair[1]);
+      if (!btn || !panel) return;
+      pops.push({ btn, panel });
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = panel.hidden;
+        closePops(panel);
+        panel.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+      });
+      panel.addEventListener('click', (e) => e.stopPropagation());
+    });
+    document.addEventListener('click', () => closePops());
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePops(); });
+    $$('[data-model-set]').forEach((b) => b.addEventListener('click', () => { setModel(b.getAttribute('data-model-set')); closePops(); }));
+  });
+
+  /* ---------- interactive demo ---------- */
+  const body = $('#demoBody'), empty = $('#demoEmpty'), chat = $('#demoChat');
+  const form = $('#demoForm'), input = $('#demoInput');
+  let timers = [];
+  let clockTimer = null;
+  const later = (fn, ms) => { timers.push(setTimeout(fn, reduce ? 0 : ms)); };
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; if (clockTimer) { clearInterval(clockTimer); clockTimer = null; } };
+  const scrollDown = () => { if (body && body.scrollTo) body.scrollTo({ top: body.scrollHeight, behavior: reduce ? 'auto' : 'smooth' }); };
+
+  const BEFORE = 'We are very excited to announce that, after a lot of hard work from our dedicated team over the past several months, we have finally been able to launch a brand new version of our dashboard which should hopefully make things a lot easier for you.';
+  const AFTER = 'The new dashboard is live. It cuts the clicks between you and your numbers.';
+  const words = (t) => t.trim().split(' ').filter(Boolean).length;
+
+  const CLOCK_CODE = `<svg viewBox='0 0 200 200' width='220' height='220'>
+  <circle cx='100' cy='100' r='94' fill='none' stroke='#323236' stroke-width='2'/>
+  <line id='h' x1='100' y1='100' x2='100' y2='56' stroke='#F4F4F5' stroke-width='4.5' stroke-linecap='round'/>
+  <line id='m' x1='100' y1='100' x2='100' y2='36' stroke='#F4F4F5' stroke-width='3' stroke-linecap='round'/>
+  <line id='s' x1='100' y1='108' x2='100' y2='26' stroke='#8E8E93' stroke-width='1.6'/>
+</svg>
+<script>
+  const turn = (id, deg) =>
+    document.getElementById(id).setAttribute('transform', 'rotate(' + deg + ' 100 100)');
+
+  function tick() {
+    const now = new Date();
+    const s = now.getSeconds() + now.getMilliseconds() / 1000;
+    const m = now.getMinutes() + s / 60;
+    const h = (now.getHours() % 12) + m / 60;
+    turn('s', s * 6);
+    turn('m', m * 6);
+    turn('h', h * 30);
+    requestAnimationFrame(tick);
+  }
+  tick();
+` + '</scr' + 'ipt>';
+
+  const LIMITER_CODE = `class TokenBucket {
+  constructor(capacity, refillPerSec, now = () => Date.now()) {
+    this.capacity = capacity;
+    this.refillPerSec = refillPerSec;
+    this.now = now;
+    this.tokens = capacity;
+    this.last = now();
+  }
+
+  allow(cost = 1) {
+    const t = this.now();
+    const elapsed = (t - this.last) / 1000;
+    this.tokens = Math.min(this.capacity, this.tokens + elapsed * this.refillPerSec);
+    this.last = t;
+    if (this.tokens >= cost) {
+      this.tokens -= cost;
+      return true;
+    }
+    return false;
+  }
+}
+
+function runTests() {
+  let t = 0; // fake clock in ms
+  const bucket = new TokenBucket(3, 1, () => t);
+  const log = [];
+  const check = (name, ok) => log.push((ok ? 'PASS ' : 'FAIL ') + name);
+
+  check('allows a burst up to capacity', bucket.allow() && bucket.allow() && bucket.allow());
+  check('rejects the 4th immediate request', bucket.allow() === false);
+  t += 1000;
+  check('refills one token after 1s', bucket.allow() === true);
+  check('is empty again right after', bucket.allow() === false);
+  t += 60000;
+  const burst = [bucket.allow(), bucket.allow(), bucket.allow(), bucket.allow()];
+  check('never exceeds capacity after a long idle', burst.join() === 'true,true,true,false');
+  return log;
+}`;
+  const LIMITER_SHOW = LIMITER_CODE + NL + NL + 'runTests().forEach((line) => console.log(line));';
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(() => true, () => false);
+    return Promise.resolve(false);
+  }
+  function artifact(previewHtml, code) {
+    return `<div class='artifact'><div class='flex items-center justify-between border-b border-[#242426] px-2 py-1.5'><div role='tablist' aria-label='Artifact view' class='flex gap-1'><button type='button' role='tab' aria-selected='true' data-tab='preview' class='tab'>Preview</button><button type='button' role='tab' aria-selected='false' data-tab='code' class='tab'>Code</button></div><button type='button' data-copy class='copy'>Copy</button></div><div data-pane='preview'>${previewHtml}</div><pre data-pane='code' hidden class='code'><code>${esc(code)}</code></pre></div>`;
+  }
+  function codeCard(code, runnable) {
+    return `<div class='artifact'><div class='flex items-center justify-between border-b border-[#242426] px-3 py-1.5'><span class='mono text-[12px] text-[#8E8E93]'>token-bucket.js</span><div class='flex items-center gap-1'>${runnable ? `<button type='button' data-run class='copy'>Run tests</button>` : ''}<button type='button' data-copy class='copy'>Copy</button></div></div><pre class='code'><code>${esc(code)}</code></pre>${runnable ? `<div data-out hidden class='out'></div>` : ''}</div>`;
+  }
+  function bindTabs(root) {
+    const tabs = $$('[data-tab]', root);
+    tabs.forEach((t) => t.addEventListener('click', () => {
+      tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+      $$('[data-pane]', root).forEach((p) => { p.hidden = p.getAttribute('data-pane') !== t.getAttribute('data-tab'); });
+    }));
+  }
+  function bindCopy(root, code) {
+    const btn = $('[data-copy]', root);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      copyText(code).then((ok) => {
+        btn.textContent = ok ? 'Copied' : 'Select and copy';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+      });
+    });
+  }
+  function bindRun(root) {
+    const run = $('[data-run]', root), out = $('[data-out]', root);
+    if (!run || !out) return;
+    run.addEventListener('click', () => {
+      let lines;
+      try { lines = new Function(LIMITER_CODE + NL + 'return runTests();')(); }
+      catch (err) { lines = ['FAIL ' + (err && err.message ? err.message : 'could not run')]; }
+      const pass = lines.filter((l) => l.indexOf('PASS') === 0).length;
+      out.hidden = false;
+      out.innerHTML = lines.map((l) => {
+        const ok = l.indexOf('PASS') === 0;
+        return `<div class='${ok ? 'text-[#F4F4F5]' : 'text-[#F4F4F5] underline'}'>${ok ? '✓' : '✗'} ${esc(l.slice(5))}</div>`;
+      }).join('') + `<div class='mt-2 text-[#8E8E93]'>${pass} passed, ${lines.length - pass} failed</div>`;
+      scrollDown();
+    });
+  }
+  function clockPreview() {
+    let ticks = '';
+    for (let i = 0; i < 12; i++) {
+      const major = i % 3 === 0;
+      ticks += `<line x1='100' y1='${major ? 10 : 13}' x2='100' y2='${major ? 22 : 19}' stroke='${major ? '#F4F4F5' : '#8E8E93'}' stroke-width='${major ? 3 : 2}' stroke-linecap='round' transform='rotate(${i * 30} 100 100)'/>`;
+    }
+    return `<div class='flex flex-col items-center gap-3 bg-[#0F0F10] py-6'><svg viewBox='0 0 200 200' class='h-[210px] w-[210px]' role='img' aria-label='Live analog clock'><circle cx='100' cy='100' r='94' fill='#0B0B0C' stroke='#323236' stroke-width='2'/>${ticks}<line data-hand='h' x1='100' y1='100' x2='100' y2='56' stroke='#F4F4F5' stroke-width='4.5' stroke-linecap='round'/><line data-hand='m' x1='100' y1='100' x2='100' y2='36' stroke='#F4F4F5' stroke-width='3' stroke-linecap='round'/><line data-hand='s' x1='100' y1='108' x2='100' y2='26' stroke='#8E8E93' stroke-width='1.6' stroke-linecap='round'/><circle cx='100' cy='100' r='4' fill='#F4F4F5'/></svg><div data-digital class='mono text-[13px] tracking-wide text-[#B4B4BA]'>--:--:--</div></div>`;
+  }
+  function startClock(root) {
+    const hands = {};
+    ['h', 'm', 's'].forEach((k) => { hands[k] = root.querySelector(`[data-hand='${k}']`); });
+    const dig = root.querySelector('[data-digital]');
+    if (!hands.h || !hands.m || !hands.s || !dig) return;
+    const tick = () => {
+      const d = new Date();
+      const s = d.getSeconds() + d.getMilliseconds() / 1000;
+      const m = d.getMinutes() + s / 60;
+      const h = (d.getHours() % 12) + m / 60;
+      hands.s.setAttribute('transform', `rotate(${s * 6} 100 100)`);
+      hands.m.setAttribute('transform', `rotate(${m * 6} 100 100)`);
+      hands.h.setAttribute('transform', `rotate(${h * 30} 100 100)`);
+      dig.textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+    };
+    tick();
+    if (clockTimer) clearInterval(clockTimer);
+    clockTimer = setInterval(tick, reduce ? 1000 : 100);
+  }
+  function logicTable() {
+    const rows = [
+      ['v2.3 · v2.4 · v2.5', 'Out', 'Clue 1'],
+      ['v2.3 · v2.5 · v2.4', 'Out', 'Clue 1'],
+      ['v2.4 · v2.3 · v2.5', 'Out', 'Clue 3'],
+      ['v2.4 · v2.5 · v2.3', 'Out', 'Clue 2'],
+      ['v2.5 · v2.4 · v2.3', 'Out', 'Clue 4'],
+      ['v2.5 · v2.3 · v2.4', 'Holds', 'None'],
+    ];
+    return `<div class='tbl'><div class='tr th'><span>A · B · C</span><span>Result</span><span>Broken by</span></div>` + rows.map((r) => `<div class='tr${r[1] === 'Holds' ? ' ok' : ''}'><span class='mono'>${r[0]}</span><span>${r[1]}</span><span>${r[2]}</span></div>`).join('') + `</div>`;
+  }
+
+  const SCENARIOS = {
+    clock: {
+      prompt: 'Build an interactive analog clock and show me a live preview.',
+      blocks: () => [
+        `<p>Here's a self-contained analog clock in plain HTML, CSS and JavaScript. It reads the time from your device, so what you see below is live. Open Code to copy it.</p>`,
+        artifact(clockPreview(), CLOCK_CODE),
+      ],
+      bind: (c) => { bindTabs(c); bindCopy(c, CLOCK_CODE); startClock(c); },
+    },
+    logic: {
+      prompt: 'Three servers (A, B, C) run v2.3, v2.4 and v2.5, one each. A is not on the oldest version. B is older than A. C is not on the newest. C is newer than B. Which runs what?',
+      blocks: () => [
+        `<div><button type='button' class='think-btn' aria-expanded='false' data-think>${CHEV}<span>Thought for ${THINK[effort]}s</span></button><div class='think-body' hidden data-think-body><p>Six ways to assign three versions to three servers. Treat each clue as a filter and see what survives.</p><p>Clue 1 kills any case where A is on v2.3. Clue 2 needs B older than A. Clue 3 kills C on v2.5. Clue 4 should split whatever is left.</p></div></div>`,
+        `<p>Three servers, three versions, four clues. That is small enough to settle by elimination.</p><ol class='steps mt-2'><li><strong>Clue 1</strong> removes every case where A runs v2.3.</li><li><strong>Clue 2</strong> (B is older than A) removes every case where B is not older than A.</li><li><strong>Clue 3</strong> removes every case where C runs v2.5.</li><li><strong>Clue 4</strong> (C is newer than B) removes the last case that breaks.</li></ol>`,
+        logicTable(),
+        `<p><strong>Answer:</strong> <span class='mono'>A = v2.5, B = v2.3, C = v2.4</span>.</p><p class='mt-1 text-[#8E8E93]'>Check: A is not on the oldest. B (v2.3) is older than A (v2.5). C is not on the newest. C (v2.4) is newer than B (v2.3). All four clues hold.</p>`,
+      ],
+      bind: (c) => {
+        const b = $('[data-think]', c), tb = $('[data-think-body]', c);
+        if (!b || !tb) return;
+        b.addEventListener('click', () => {
+          const open = b.getAttribute('aria-expanded') !== 'true';
+          b.setAttribute('aria-expanded', String(open));
+          tb.hidden = !open;
+        });
+      },
+    },
+    limiter: {
+      prompt: 'Write a token bucket rate limiter in JavaScript and test it.',
+      blocks: () => [
+        `<p>A token bucket allows short bursts but caps the average rate. This one takes an injectable clock, so the tests do not have to wait.</p>`,
+        codeCard(LIMITER_SHOW, true),
+        `<p class='text-[#8E8E93]'>Press <span class='mono text-[#B4B4BA]'>Run tests</span> to execute it right here in your browser.</p>`,
+      ],
+      bind: (c) => { bindCopy(c, LIMITER_SHOW); bindRun(c); },
+    },
+    edit: {
+      prompt: `Tighten this and tell me what you cut: “${BEFORE}”`,
+      blocks: () => {
+        const b = words(BEFORE), a = words(AFTER), pct = Math.round((1 - a / b) * 100);
+        return [
+          `<p>Three fixes: lead with the point, cut the filler, and drop the hedge.</p>`,
+          `<ul class='list'><li><span class='tag'>Lead with the point</span>The news is the new dashboard, not how hard the team worked.</li><li><span class='tag'>Cut filler</span>“Very excited to announce”, “a lot of”, “brand new” and “finally” add length, not meaning.</li><li><span class='tag'>Drop the hedge</span>“Should hopefully” undersells something that has shipped. Say what it does.</li></ul>`,
+          `<div class='grid gap-3 sm:grid-cols-2'><div class='ba'><div class='ba-h'><span>Before</span><span class='mono'>${b} words</span></div><p class='text-[#8E8E93]'>${esc(BEFORE)}</p></div><div class='ba after'><div class='ba-h'><span>After</span><span class='mono'>${a} words · −${pct}%</span></div><p>${esc(AFTER)}</p></div></div>`,
+        ];
+      },
+    },
+  };
+
+  function showChat() { if (empty) empty.hidden = true; if (chat) chat.hidden = false; }
+  function resetDemo() {
+    clearTimers();
+    chat.innerHTML = '';
+    chat.hidden = true;
+    empty.hidden = false;
+    body.scrollTop = 0;
+    input.value = '';
+  }
+  function addUser(text) {
+    const el = document.createElement('div');
+    el.className = 'flex justify-end fade-in';
+    const bubble = document.createElement('div');
+    bubble.className = 'max-w-[88%] rounded-2xl rounded-br-md border border-[#242426] bg-[#141415] px-4 py-2.5 text-[14px] leading-[1.55] text-[#F4F4F5]';
+    bubble.textContent = text;
+    el.appendChild(bubble);
+    chat.appendChild(el);
+  }
+  function addAssistant() {
+    const wrap = document.createElement('div');
+    wrap.className = 'flex gap-3';
+    wrap.innerHTML = `<span class='mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#2A2A2D] bg-[#141415] text-[11px] font-semibold' aria-hidden='true'>C</span><div class='min-w-0 flex-1 space-y-3 text-[14px] leading-[1.6] text-[#F4F4F5]' data-content></div>`;
+    chat.appendChild(wrap);
+    return wrap.querySelector('[data-content]');
+  }
+  function reveal(container, blocks, done) {
+    blocks.forEach((html, i) => later(() => {
+      const d = document.createElement('div');
+      d.className = 'fade-in';
+      d.innerHTML = html;
+      container.appendChild(d);
+      scrollDown();
+      if (i === blocks.length - 1 && done) done(container);
+    }, i * 170));
+  }
+  function runScenario(key) {
+    const sc = SCENARIOS[key];
+    if (!sc) return;
+    clearTimers();
+    chat.innerHTML = '';
+    showChat();
+    addUser(sc.prompt);
+    const a = addAssistant();
+    const ind = document.createElement('div');
+    ind.className = 'thinking text-[13px] text-[#8E8E93]';
+    ind.textContent = 'Thinking…';
+    a.appendChild(ind);
+    scrollDown();
+    later(() => {
+      ind.remove();
+      reveal(a, sc.blocks(), (c) => { if (sc.bind) sc.bind(c); });
+    }, 650);
+  }
+  guard('demo', () => {
+    $$('[data-scn]').forEach((b) => b.addEventListener('click', () => runScenario(b.getAttribute('data-scn'))));
+    $('#resetBtn').addEventListener('click', () => { closePops(); resetDemo(); });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = input.value.trim();
+      if (!v) return;
+      input.value = '';
+      showChat();
+      addUser(v);
+      const a = addAssistant();
+      scrollDown();
+      later(() => {
+        const d = document.createElement('div');
+        d.className = 'fade-in';
+        d.innerHTML = `<p>This demo only has four scripted replies. For the real thing, open the app: <a href='/app' class='tx underline underline-offset-4 hover:text-white'>Try the beta</a></p>`;
+        a.appendChild(d);
+        scrollDown();
+      }, 450);
+    });
+  });
+
+  /* ---------- FAQ accordion ---------- */
+  guard('faq', () => {
+    const items = $$('.faq-item');
+    const setItem = (item, open) => {
+      item.setAttribute('data-open', String(open));
+      $('button', item).setAttribute('aria-expanded', String(open));
+    };
+    items.forEach((item) => $('button', item).addEventListener('click', () => {
+      const willOpen = item.getAttribute('data-open') !== 'true';
+      items.forEach((i) => setItem(i, false));
+      setItem(item, willOpen);
+    }));
+    if (items[0]) setItem(items[0], true);
+  });
+
+  /* ---------- footer dialogs ---------- */
+  guard('dialogs', () => {
+    const dlg = $('#infoDialog');
+    const DLG = {
+      terms: { title: 'Terms of Service', html: `<p>AskCortex is in public beta and is provided as is. Features can change, break or disappear without notice. You are responsible for how you use what it generates, so check anything important before you rely on it.</p><p class='mt-3'>A full Terms of Service will be published before the beta ends.</p>` },
+      privacy: { title: 'Privacy Policy', html: `<p>What you type is sent to third-party AI model providers so they can generate replies. Please do not enter passwords, API keys or other sensitive personal data.</p><p class='mt-3'>A full Privacy Policy will be published before the beta ends.</p>` },
+      contact: { title: 'Contact', html: CONTACT_EMAIL ? `<p>Write to <a class='underline underline-offset-4' href='mailto:${CONTACT_EMAIL}'>${CONTACT_EMAIL}</a>.</p>` : `<p>A public contact address will be added here soon.</p>` },
+    };
+    const close = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); };
+    $$('[data-dialog]').forEach((b) => b.addEventListener('click', () => {
+      const d = DLG[b.getAttribute('data-dialog')];
+      $('#dlgTitle').textContent = d.title;
+      $('#dlgBody').innerHTML = d.html;
+      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    }));
+    $('#dlgClose').addEventListener('click', close);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+  });
+
+  setEffort('Med');
+  setModel('max');
+})();
+</script>
+</body>
+</html>
